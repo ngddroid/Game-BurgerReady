@@ -402,6 +402,371 @@ def build_patty_raw():
     return item(objs, 0.050)
 
 
+# ---------------------------------------------------------------------------
+# World Tour menu items: one new item per new machine (see stations.py)
+# ---------------------------------------------------------------------------
+from mathutils import Vector, Matrix  # noqa: E402
+
+
+def squircle(w, d, n=16, p=4.0):
+    """Rounded-rectangle-ish superellipse, CCW, points spread evenly (good for stripes)."""
+    pts = []
+    for k in range(n):
+        t = TAU * (k + 0.5) / n
+        c, s = math.cos(t), math.sin(t)
+        pts.append((w / 2 * math.copysign(abs(c) ** (2 / p), c), d / 2 * math.copysign(abs(s) ** (2 / p), s)))
+    return pts
+
+
+def sprinkle(loc, normal, length, m, spin=0.0):
+    """Tiny rod (12 tris) lying on a surface with the given normal."""
+    o = rbox((length, length * 0.34, length * 0.34), m=m, r=0, name="sprinkle")
+    q = Vector(normal).normalized().to_track_quat('Z', 'Y')
+    o.data.transform(Matrix.Translation(Vector(loc)) @ q.to_matrix().to_4x4() @ Matrix.Rotation(spin, 4, 'Z'))
+    o.data.update()
+    return o
+
+
+def lumpy_torus(R, r, loc, m, rot=None, maj=12, minr=6, jitter=0.0, seed=1, sz=1.0):
+    o = B.torus(R, r, m=m, maj=maj, minr=minr, name="torus")
+    if jitter > 0:
+        rnd = random.Random(seed)
+        for v in o.data.vertices:
+            v.co *= 1.0 + rnd.uniform(-jitter, jitter)
+    for v in o.data.vertices:
+        v.co.z *= sz
+    o = kit.finish(o, angle=70)
+    move([o], loc, rot=rot) if rot else move([o], loc)
+    return o
+
+
+def build_boba():
+    """Bubble tea: tall tumbler, dark pearls at the bottom, milk tea, clear dome lid, wide straw."""
+    pearl, tea, glass = M("#3A2430"), M("#D9A46A"), M("glass")
+    prof = [(0.049, 0.000), (0.053, 0.006), (0.055, 0.050), (0.063, 0.150), (0.066, 0.174), (0.070, 0.178),
+            (0.070, 0.186)]
+    cup = lathe(prof, SEG, [pearl, tea, glass, M("white")], band_mat=[0, 0, 1, 2, 3, 3], cap_bot=True, name="cup")
+    # dome lid (clear) with a white rim ring
+    lid = lathe([(0.069, 0.184), (0.068, 0.196), (0.060, 0.214), (0.044, 0.228), (0.022, 0.236), (0.0, 0.238)],
+                SEG, [glass], name="lid")
+    objs = [cup, lid]
+    # tapioca pearls pressing against the cup wall (two staggered rows)
+    for k in range(8):
+        a = TAU * k / 8 + (0.4 if k % 2 else 0.0)
+        z = 0.018 if k % 2 == 0 else 0.040
+        objs.append(ball(0.0145, loc=(0.0485 * math.cos(a), 0.0485 * math.sin(a), z), m=pearl, seg=6, rings=4,
+                         name="pearl"))
+    # wide straw through the dome
+    objs.append(tube([(0.010, 0.006, 0.110), (0.013, 0.008, 0.236), (0.018, 0.011, 0.288), (0.020, 0.012, 0.302)],
+                     0.0115, M("#8A6CE0"), seg=8, name="straw"))
+    return item(objs, 0.236)
+
+
+def build_smoothie():
+    """Fruit smoothie: mango tumbler with a thick swirled top, kiwi wheel on the rim, striped straw."""
+    glass, juice, foam = M("glass"), M("#FFA53A"), M("#FFC468")
+    prof = [(0.046, 0.000), (0.050, 0.006), (0.051, 0.016), (0.061, 0.138), (0.064, 0.160), (0.068, 0.166),
+            (0.066, 0.172)]
+    cup = lathe(prof, SEG, [glass, juice, foam], band_mat=[0, 0, 1, 2, 0, 0], cap_bot=True, name="cup")
+
+    def swirl(i, t, p):
+        k = 1 + 0.07 * math.sin(3 * t + i * 1.6) if i > 0 else 1.0
+        return (p[0] * k, p[1] * k, p[2])
+    top = lathe([(0.063, 0.158), (0.066, 0.172), (0.056, 0.184), (0.034, 0.194), (0.0, 0.198)], SEG,
+                [M("#FFB44A")], deform=swirl, name="mound")
+    objs = [cup, top]
+    # kiwi wheel slotted onto the rim (built flat around Z, then stood up tangent to the rim)
+    h = 0.012
+    kiwi = lathe([(0.0, -h / 2), (0.011, -h / 2), (0.031, -h / 2), (0.036, -h / 2 + 0.003), (0.036, h / 2 - 0.003),
+                  (0.031, h / 2), (0.011, h / 2), (0.0, h / 2)], 14,
+                 [M("#F1F7D2"), M("#7CC242"), M("#8B6B3A")], band_mat=[0, 1, 2, 2, 2, 1, 0], name="kiwi")
+    parts = [kiwi]
+    for side in (-1, 1):
+        for k in range(6):
+            a = TAU * k / 6 + 0.3
+            parts.append(seed_shape((0.020 * math.cos(a), 0.020 * math.sin(a), side * (h / 2 + 0.0005)),
+                                    (0, 0, side), 0.0055, M("#2A1E22"), spin=a, name="kseed"))
+    ang = 50.0
+    a = math.radians(ang)
+    move(parts, (0.058 * math.cos(a), 0.058 * math.sin(a), 0.188), rot=(90, 0, ang))
+    objs += parts
+    objs.append(tube([(-0.016, 0.012, 0.150), (-0.020, 0.014, 0.236), (-0.024, 0.016, 0.262),
+                      (-0.038, 0.018, 0.276)], 0.0085, M("sky"), seg=6, mats=[M("sky"), M("white")],
+                     seg_mat=lambda i, j: i % 2, name="straw"))
+    return item(objs, 0.196)
+
+
+def build_nuggets():
+    """Lava nuggets: open charcoal paper box with a lava stripe and flame, golden/spicy nuggets, lid up."""
+    box_m, band_m, inner_m = M("#3E3346"), M("#FF6A2A"), M("#F4E2CF")
+
+    def sec(w, d, z):
+        return [(x, y, z) for x, y in kit.rrect_pts(w, d, 0.026, 2)]
+    rings = [sec(0.168, 0.112, 0.0), sec(0.176, 0.118, 0.010), sec(0.190, 0.128, 0.058), sec(0.194, 0.131, 0.072),
+             sec(0.198, 0.134, 0.088), sec(0.186, 0.122, 0.088), sec(0.170, 0.108, 0.030)]
+    box = kit.loft(rings, [box_m, band_m, inner_m], band_mat=[0, 0, 1, 0, 0, 2], cap_bot=True, cap_top=True,
+                   name="box", angle=50)
+    box.data.polygons[-1].material_index = 2
+    objs = [box]
+    # lid flipped open at the back (charcoal outside, cream inside facing the viewer)
+    tilt = -18
+    th = math.radians(tilt)
+    d_up = Vector((0, -math.sin(th), math.cos(th)))
+    n_in = Vector((0, -math.cos(th), -math.sin(th)))
+    c = Vector((0, 0.064, 0.088)) + d_up * 0.066
+    objs.append(rbox((0.194, 0.008, 0.132), loc=tuple(c), m=box_m, r=0.003, segs=1, rot=(tilt, 0, 0), name="lid"))
+    objs.append(rbox((0.176, 0.004, 0.112), loc=tuple(c + n_in * 0.005), m=inner_m, r=0.0015, segs=1,
+                     rot=(tilt, 0, 0), name="lidin"))
+    # flame emblem on the front wall
+    flame = kit.ccw([(0.0, 0.022), (0.010, 0.006), (0.012, -0.006), (0.006, -0.014), (-0.006, -0.014),
+                     (-0.012, -0.006), (-0.010, 0.006), (-0.004, 0.0), (-0.002, 0.012)])
+    objs.append(prism(flame, 0.003, M("#FF9A3C"), loc=(0, -0.0625, 0.034), rot=(96, 0, 0), wn=False, name="flame"))
+    # nugget heap
+    spots = [(-0.048, -0.022, 0.055, 10), (0.040, -0.026, 0.055, 70), (-0.040, 0.026, 0.056, 130),
+             (0.046, 0.024, 0.056, 40), (-0.006, -0.008, 0.088, 160), (0.030, 0.010, 0.094, 95),
+             (-0.034, 0.012, 0.092, 20)]
+    cols = ["#EE9A3A", "#E2702C", "#EE9A3A", "#E8A443", "#E2702C", "#EE9A3A", "#E8A443"]
+    for k, (x, y, z, rz) in enumerate(spots):
+        objs.append(ball(0.034, loc=(x, y, z), m=M(cols[k]), seg=6, rings=4, jitter=0.12, seed=k + 3,
+                         scale=(1.2, 0.95, 0.72), rot=(0, 0, rz), name="nug"))
+    return item(objs, 0.118)
+
+
+def build_cone():
+    """Astro cone: checkered waffle cone, lilac/sky galaxy swirl with a curl tip and sprinkles."""
+    waf, waf2 = M("#E3A85C"), M("#C98A44")
+    prof = [(0.010, 0.000), (0.018, 0.020), (0.028, 0.048), (0.038, 0.076), (0.047, 0.104), (0.054, 0.126),
+            (0.058, 0.132), (0.055, 0.140)]
+    cone = lathe(prof, 12, [waf, waf2], cap_bot=True, face_mat=lambda i, j: (i + j) % 2 if i < 5 else 0, name="cone")
+    sw = [(0.052, 0.128), (0.063, 0.146), (0.060, 0.166), (0.052, 0.182), (0.053, 0.194), (0.044, 0.210),
+          (0.038, 0.222), (0.034, 0.232), (0.023, 0.247), (0.011, 0.259), (0.0, 0.265)]
+    pitch = 0.048
+
+    def ph(t, z):
+        return t - (z - 0.128) * TAU / pitch
+
+    def twist(i, t, p):
+        if i == 0:
+            return p
+        k = 1 + 0.09 * math.cos(ph(t, p[2]))
+        return (p[0] * k, p[1] * k, p[2])
+
+    def stripe(i, j):
+        z = (sw[i][1] + sw[i + 1][1]) / 2
+        return 0 if math.cos(ph((j + 0.5) * TAU / SEG, z) + 0.9) > -0.1 else 1
+    swirl = lathe(sw, SEG, [M("#C9B4FF"), M("#9FDCFF")], deform=twist, face_mat=stripe, name="swirl")
+    curl = tube([(0.0, 0.0, 0.256), (0.004, 0.0, 0.270), (0.014, 0.0, 0.277), (0.022, 0.0, 0.273)], 0.009,
+                M("#C9B4FF"), seg=6, radii=[0.010, 0.008, 0.005, 0.002], name="curl")
+    objs = [cone, swirl, curl]
+    rnd = random.Random(6)
+    cols = ["mustard", "white", "pink", "mint", "mustard", "white"]
+    for k in range(6):
+        t = TAU * k / 6 + 0.35
+        i = 2 + (k % 3) * 2
+        r, z = sw[i]
+        r = r * (1 + 0.09 * math.cos(ph(t, z))) + 0.002
+        objs.append(sprinkle((r * math.cos(t), r * math.sin(t), z), (math.cos(t), math.sin(t), 0.8),
+                             0.013, M(cols[k]), spin=rnd.uniform(0, 3)))
+    return item(objs, 0.256)
+
+
+def build_fish():
+    """Reef fish burger: sesame bun, lettuce, a golden fish-shaped fillet (round head out one side, tail fin
+    out the other), white tartar ruffle."""
+    objs, z = bun_bottom()
+    o, z = lettuce(z - 0.004)
+    objs += o
+    fz = z - 0.002
+    # fillet outline (top view, CCW): rounded head at -X, body, waist and a notched tail fin at +X
+    fillet = [(0.118, 0.066), (0.0, 0.070)]
+    fillet += [(-0.098 + 0.068 * math.cos(math.radians(a)), 0.068 * math.sin(math.radians(a)))
+               for a in range(90, 271, 30)]
+    fillet += [(0.0, -0.070), (0.118, -0.066), (0.150, -0.034), (0.196, -0.066), (0.180, 0.0), (0.196, 0.066),
+               (0.150, 0.034)]
+    objs.append(prism(fillet, 0.044, M("#F7C85E"), z0=fz, bevel=0.011, segs=1, rot=(0, 0, -28), name="fillet"))
+    z = fz + 0.044
+
+    def ruffle(i, t, p):
+        if i in (1, 2):
+            k = 1 + 0.05 * math.sin(6 * t + 0.4)
+            return (p[0] * k, p[1] * k, p[2] + 0.004 * math.sin(6 * t))
+        return p
+    objs.append(lathe([(0.120, z - 0.004), (0.146, z - 0.003), (0.144, z + 0.004), (0.120, z + 0.006)], 12,
+                      [M("#FFF6DC")], deform=ruffle, name="tartar"))
+    o, z = bun_top(z - 0.002, seeds=3, rnd_seed=5)
+    objs += o
+    return item(objs, z - 0.006)
+
+
+def build_cotton():
+    """Cotton candy: pink/pale/sky fluff cloud on a rolled paper stick."""
+    stick = lathe([(0.0135, 0.000), (0.014, 0.004), (0.010, 0.120), (0.009, 0.160), (0.0, 0.162)], 8,
+                  [M("white"), M("#FF8FB1")], band_mat=[0, 1, 0, 0], cap_bot=True, name="stick")
+    pink, pale, blue = M("#FF9EC8"), M("#FFC6DF"), M("#A9DDFF")
+    objs = [stick, ball(0.086, loc=(0, 0, 0.226), m=pink, seg=10, rings=7, jitter=0.07, seed=3, scale=(1, 1, 0.92),
+                        name="core")]
+    puffs = [(0.0, 0.052, 0.200, pale), (60, 0.048, 0.240, blue), (120, 0.052, 0.202, pink),
+             (180, 0.050, 0.242, pale), (240, 0.052, 0.204, blue), (300, 0.048, 0.236, pink),
+             (30, 0.046, 0.276, pale)]
+    for k, (a, r, z, m) in enumerate(puffs):
+        ar = math.radians(a)
+        rr = 0.052 if k < 6 else 0.018
+        objs.append(ball(r, loc=(rr * math.cos(ar), rr * math.sin(ar), z), m=m, seg=7, rings=5, jitter=0.08,
+                         seed=10 + k, name="puff"))
+    return item(objs, 0.290)
+
+
+def build_hotdog():
+    """Hot dog: split bun, sausage poking out both ends, mustard zigzag."""
+    bunm = M("bun")
+    objs = [ball(1.0, loc=(0, s * 0.030, 0.044), m=bunm, seg=12, rings=7, scale=(0.124, 0.036, 0.044),
+                 name="bun") for s in (-1, 1)]
+    xs = [-0.141, -0.135, -0.120, -0.060, 0.0, 0.060, 0.120, 0.135, 0.141]
+    radii = [0.006, 0.017, 0.023, 0.024, 0.024, 0.024, 0.023, 0.017, 0.006]
+    objs.append(tube([(x, 0.0, 0.072 + 0.010 * (x / 0.14) ** 2) for x in xs], 0.024, M("#C4513A"), seg=8,
+                     radii=radii, name="sausage"))
+    zig = [(-0.104 + 0.026 * k, (0.015 if k % 2 else -0.015), 0.0) for k in range(9)]
+    zig = [(x, y, 0.072 + 0.010 * (x / 0.14) ** 2 + math.sqrt(0.024 ** 2 - y * y) + 0.002) for x, y, _ in zig]
+    objs.append(tube(zig, 0.0055, M("mustard"), seg=5, radii=[0.003] + [0.0055] * 7 + [0.003], name="mustard"))
+    return item(objs, 0.092)
+
+
+def build_coffee():
+    """Takeaway coffee: white cup, kraft sleeve with a bean stamp, dark lid with a sip spout."""
+    cup = lathe([(0.042, 0.000), (0.046, 0.006), (0.059, 0.160), (0.062, 0.166)], SEG, [M("white")], cap_bot=True,
+                name="cup")
+    sleeve = lathe([(0.0505, 0.050), (0.0530, 0.054), (0.0578, 0.120), (0.0560, 0.124)], SEG, [M("#C98A55")],
+                   name="sleeve")
+    lid = lathe([(0.0605, 0.160), (0.066, 0.165), (0.067, 0.176), (0.062, 0.181), (0.056, 0.184), (0.050, 0.191),
+                 (0.0, 0.193)], SEG, [M("cocoa"), M("#55424F")], band_mat=[0, 0, 0, 0, 1, 1], name="lid")
+    objs = [cup, sleeve, lid,
+            rbox((0.024, 0.012, 0.008), loc=(0, -0.040, 0.193), m=M("cocoa"), r=0.004, segs=1, name="spout")]
+    for a in (-90, 90):
+        ar = math.radians(a)
+        bx, by = 0.0585 * math.cos(ar), 0.0585 * math.sin(ar)
+        objs.append(ball(1.0, loc=(bx, by, 0.087), m=M("#5A3426"), seg=8, rings=5, scale=(0.011, 0.006, 0.016),
+                         rot=(0, 0, a + 90), name="bean"))
+        objs.append(rbox((0.0025, 0.004, 0.022), loc=(bx * 1.08, by * 1.08, 0.087), m=M("#C98A55"), r=0,
+                         rot=(0, 18, a + 90), name="crease"))
+    return item(objs, 0.192)
+
+
+def build_donut():
+    """Donut: golden ring, pink frosting with drippy edges and coloured sprinkles."""
+    R, rr, rz = 0.062, 0.034, 0.029
+    dough = lumpy_torus(R, rr, (0, 0, rz), M("#E3A05A"), maj=SEG, minr=7, sz=rz / rr)
+    off = 0.0035
+    prof = []
+    for phi in (-18, 18, 55, 90, 125, 160, 196):
+        p = math.radians(phi)
+        prof.append((R + (rr + off) * math.cos(p), rz + (rz + off) * math.sin(p)))
+
+    def drip(i, t, p):
+        if i == 0:
+            d = 0.010 * max(0.0, math.sin(5 * t + 0.4)) ** 2 + 0.004 * max(0.0, math.sin(9 * t))
+            return (p[0], p[1], p[2] - d)
+        if i == len(prof) - 1:
+            return (p[0], p[1], p[2] - 0.004 * max(0.0, math.sin(4 * t + 1.0)))
+        return p
+    icing = lathe(prof, SEG, [M("#FF8FB1")], deform=drip, name="icing")
+    objs = [dough, icing]
+    rnd = random.Random(8)
+    cols = ["mustard", "white", "sky", "mint", "tomato", "lilac"]
+    for k in range(14):
+        t = TAU * (k + rnd.uniform(-0.3, 0.3)) / 14
+        phi = math.radians(rnd.uniform(35, 145))
+        nr, nz = math.cos(phi), math.sin(phi) * (rz / rr)
+        r = R + (rr + off + 0.001) * math.cos(phi)
+        z = rz + (rz + off + 0.001) * math.sin(phi)
+        objs.append(sprinkle((r * math.cos(t), r * math.sin(t), z), (nr * math.cos(t), nr * math.sin(t), nz), 0.014,
+                             M(cols[k % len(cols)]), spin=rnd.uniform(0, math.pi)))
+    return item(objs, 0.060)
+
+
+def build_popcorn():
+    """Popcorn: red/white striped bucket overflowing with lumpy buttery popcorn."""
+    red, white = M("#E23B3B"), M("white")
+    prof = [(0.050, 0.000), (0.054, 0.006), (0.073, 0.150), (0.078, 0.155), (0.078, 0.165), (0.073, 0.168)]
+    bucket = lathe(prof, 12, [red, white], cap_bot=True, face_mat=lambda i, j: (j % 2) if i <= 1 else 0,
+                   name="bucket")
+    dprof = [(0.071, 0.160), (0.078, 0.180), (0.069, 0.203), (0.048, 0.220), (0.022, 0.231), (0.0, 0.234)]
+    rnd = random.Random(12)
+
+    def lumps(i, t, p):
+        if i == 0:
+            return p
+        k = 1 + rnd.uniform(-0.07, 0.10)
+        return (p[0] * k, p[1] * k, p[2] + rnd.uniform(-0.005, 0.008))
+    corn, butter = M("#FFF3D6"), M("#FFE08A")
+    dome = lathe(dprof, 12, [corn, butter], deform=lumps, face_mat=lambda i, j: 1 if (i * 5 + j * 3) % 4 == 0 else 0,
+                 name="corn")
+    objs = [bucket, dome]
+    spots = [(0.000, 0, 0.012), (0.034, 20, 0.008), (0.034, 140, 0.008), (0.034, 260, 0.008), (0.060, 80, 0.006),
+             (0.060, 200, 0.006), (0.060, 320, 0.006), (0.066, 20, 0.004), (0.066, 140, 0.002)]
+    for k, (r, a, dz) in enumerate(spots):
+        zz, _ = dome_at(dprof, r)
+        ar = math.radians(a)
+        objs.append(ball(0.023, loc=(r * math.cos(ar), r * math.sin(ar), zz + dz), m=(butter if k % 3 == 1 else corn),
+                         seg=6, rings=4, jitter=0.25, seed=20 + k, name="kernel"))
+    return item(objs, 0.226)
+
+
+def build_pancakes():
+    """Pancake stack: three pancakes on a small plate, butter pat, amber syrup with drips."""
+    objs = [lathe([(0.090, 0.000), (0.125, 0.010), (0.123, 0.018), (0.112, 0.016), (0.096, 0.008)], 14,
+                  [M("white"), M("offwhite")], band_mat=[0, 0, 1, 1], cap_bot=True, cap_top=True, name="plate")]
+    edge, side = M("#C97A32"), M("#F2CA82")
+    z = 0.008
+    for k, (dx, dy, ph) in enumerate([(0.003, -0.002, 0.0), (-0.004, 0.003, 1.9), (0.002, 0.004, 3.7)]):
+        r, h = 0.098 - k * 0.002, 0.025
+
+        def lump(i, t, p, ph=ph):
+            kk = 1 + 0.02 * math.sin(4 * t + ph) + 0.012 * math.sin(7 * t + 2 * ph)
+            return (p[0] * kk, p[1] * kk, p[2])
+        prof = [(r - 0.008, z), (r, z + 0.007), (r + 0.002, z + 0.017), (r - 0.006, z + h)]
+        o = lathe(prof, SEG, [edge, side], band_mat=[0, 1, 0], cap_bot=(k == 0), cap_top=(k == 2), deform=lump,
+                  loc=(dx, dy, 0), name="cake")
+        objs.append(o)
+        z += h - 0.002
+    zt = z + 0.002
+
+    def drip(i, t, p):
+        if i == 0:
+            k = 1 + 0.15 * max(0.0, math.sin(5 * t + 0.6)) ** 2
+            return (p[0] * k, p[1] * k, p[2] - 0.003 * max(0.0, math.sin(5 * t + 0.6)))
+        return p
+    objs.append(lathe([(0.084, zt - 0.001), (0.078, zt + 0.004), (0.050, zt + 0.007), (0.0, zt + 0.008)], SEG,
+                      [M("#A8521E")], deform=drip, name="syrup"))
+    # drips run down the side under three of the syrup's lobes (front-facing ones first)
+    for a in (227.1, 299.1, 83.1):
+        ar = math.radians(a)
+        objs.append(ball(1.0, loc=(0.096 * math.cos(ar), 0.096 * math.sin(ar), zt - 0.012), m=M("#A8521E"), seg=6,
+                         rings=4, scale=(0.007, 0.012, 0.020), rot=(0, 0, a), name="drip"))
+    objs.append(rbox((0.042, 0.042, 0.018), loc=(-0.006, 0.0, 0), z0=zt + 0.004, m=M("#FFE27A"), r=0.007, segs=1,
+                     rot=(0, 0, 22), name="butter"))
+    return item(objs, zt + 0.006)
+
+
+def build_rings():
+    """Onion rings: red/white checked paper boat holding four golden breaded rings."""
+    red, white, inner = M("tomato"), M("white"), M("#FFF3DC")
+
+    def sec(w, d, z):
+        return [(x, y, z) for x, y in squircle(w, d, 16)]
+    boat = kit.loft([sec(0.168, 0.098, 0.0), sec(0.214, 0.134, 0.050), sec(0.220, 0.140, 0.056),
+                     sec(0.206, 0.126, 0.054), sec(0.164, 0.090, 0.012)], [red, white, inner],
+                    band_mat=[0, 1, 2, 2], cap_bot=True, cap_top=True, name="boat",
+                    face_mat=lambda i, j: (j % 2) if i == 0 else None, angle=50)
+    boat.data.polygons[-1].material_index = 2
+    objs = [boat]
+    gold, dark = M("#E8A548"), M("#D38A36")
+    for k, (loc, rot) in enumerate([((-0.046, 0.004, 0.030), (4, -6, 0)), ((0.048, -0.004, 0.032), (-6, 8, 0)),
+                                    ((-0.012, 0.022, 0.070), (62, 0, 12)), ((0.034, -0.016, 0.072), (-58, 14, -24))]):
+        objs.append(lumpy_torus(0.040, 0.0165, loc, gold if k % 2 == 0 else dark, rot=rot, maj=12, minr=5,
+                                jitter=0.06, seed=31 + k))
+    return item(objs, 0.100)
+
+
 FOOD_AO = {"ao": 0.08, "ao_strength": 0.6}
 MODELS = {
     "food_burger": (build_burger, 700, FOOD_AO),
@@ -417,7 +782,22 @@ MODELS = {
     "food_gem": (build_gem, 700, {"ao": 0.05}),
     "food_cash": (build_cash, 400, {"ao": 0.05}),
     "food_patty_raw": (build_patty_raw, 700, FOOD_AO),
+    # World Tour menu items (one per new machine in stations.py)
+    "food_boba": (build_boba, 700, FOOD_AO),
+    "food_smoothie": (build_smoothie, 700, FOOD_AO),
+    "food_nuggets": (build_nuggets, 700, FOOD_AO),
+    "food_cone": (build_cone, 700, FOOD_AO),
+    "food_fish": (build_fish, 700, FOOD_AO),
+    "food_cotton": (build_cotton, 700, FOOD_AO),
+    "food_hotdog": (build_hotdog, 700, FOOD_AO),
+    "food_coffee": (build_coffee, 700, FOOD_AO),
+    "food_donut": (build_donut, 700, FOOD_AO),
+    "food_popcorn": (build_popcorn, 700, FOOD_AO),
+    "food_pancakes": (build_pancakes, 700, FOOD_AO),
+    "food_rings": (build_rings, 700, FOOD_AO),
 }
+NEW_FOODS = ["boba", "smoothie", "nuggets", "cone", "fish", "cotton", "hotdog", "coffee", "donut", "popcorn",
+             "pancakes", "rings"]
 
 if __name__ == "__main__":
     kit.run(MODELS)

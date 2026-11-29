@@ -77,6 +77,12 @@ fun HomeScreen(
 ) {
     var tab by remember { mutableIntStateOf(initialTab) }
     var prevTab by remember { mutableIntStateOf(initialTab) }
+    // Start Godot behind the menus so PLAY opens the restaurant at once (render/godot/GodotRuntime.prewarm)
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1500)
+        (homeContext as? android.app.Activity)?.let { if (com.ngstudio.burgerready.App.useGodot(it)) com.ngstudio.burgerready.render.godot.GodotRuntime.prewarm(it) }
+    }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
     val d = App.repo.state.value
     LaunchedEffect(Unit) {
@@ -118,7 +124,7 @@ fun HomeScreen(
         val pro = prologue
         if (pro != null) {
             BackHandler { }  // a few taps; Back waits for it
-            StoryScene(pro, "BEFORE PAGE ONE") { App.repo.markStorySeen(pro.id); prologue = null }
+            StoryScene(pro, "BUN STREET") { App.repo.markStorySeen(pro.id); prologue = null }
         } else dialog?.let { cur ->
             HomeDialogs(cur, onPlay = { dialog = null; onPlay() }) { dialog = null }
         }

@@ -34,7 +34,8 @@ class MeshBuilder {
         idx.add(a); idx.add(b); idx.add(cc); idx.add(a); idx.add(cc); idx.add(d)
     }
 
-    fun build(name: String): Mesh {
+    /** [cpu] = keep the data on the CPU only (Godot back end, no GL context on this thread). */
+    fun build(name: String, cpu: Boolean = false): Mesh {
         val vc = v.size / 3
         val bb = GlUtil.byteBuffer(vc * 20)
         var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE; var rad = 0f
@@ -50,6 +51,7 @@ class MeshBuilder {
         val ib = GlUtil.byteBuffer(idx.size * 2)
         for (i in idx) ib.putShort(i.toShort())
         ib.position(0)
+        if (cpu) return Mesh(name, 0, 0, idx.size, minY, maxY, rad).also { it.cpuVerts = bb; it.cpuIdx = ib; it.vertexCount = vc }
         val vbo = GlUtil.genBuffer()
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, vc * 20, bb, GLES30.GL_STATIC_DRAW)

@@ -109,12 +109,12 @@ fun SettingsScreen(onBack: () -> Unit, onLegal: (String) -> Unit, onReplayTutori
                     Text("Graphics", style = Type.Heading)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("auto" to "Auto", "low" to "Low", "medium" to "Med", "high" to "High").forEach { (k, label) ->
+                        listOf("auto" to "Auto", "low" to "Classic", "medium" to "HD", "high" to "Ultra").forEach { (k, label) ->
                             GameButton(label, Modifier.weight(1f), color = if (d.quality == k) BV.Mint else BV.Cream, dark = if (d.quality == k) BV.MintDark else BV.CreamDark,
                                 height = 42.dp, textSize = 15.sp) { App.repo.update { it.copy(quality = k) } }
                         }
                     }
-                    Text("Lower quality saves battery on older phones.", style = Type.Small, modifier = Modifier.padding(top = 6.dp))
+                    Text("HD and Ultra use the Godot engine (soft shadows, glow). Ultra is for fast phones. Classic is the smoothest on older phones and saves battery. Applies to the next restaurant you enter.", style = Type.Small, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             item {

@@ -81,7 +81,7 @@ If a restaurant isn't completed, it's usually one of:
 Paths are relative to `app/src/main/java/com/ngstudio/burgerready/` unless they start with `tools/` or `app/`.
 
 ### A new food item
-1. `game/Types.kt` → add an `Item` entry: `id`, `price`, `station`, `cookTime`, `height` (stack spacing) and `label`. Keep `TRAY` last.
+1. `game/Types.kt` → add an `Item` entry: `id`, `price`, `station`, `cookTime`, `height` (stack spacing) and `label`. **Append at the end** (after the 12 items that follow `TRAY`): counters are indexed by ordinal.
 2. If it needs a new machine:
    - add a `StationType(model, label)`;
    - model `st_<x>` in `tools/blender/stations.py` (its `MODELS` table) with an `@out` anchor;
@@ -89,10 +89,10 @@ Paths are relative to `app/src/main/java/com/ngstudio/burgerready/` unless they 
 3. Model `food_<id>`:
    - add it in `tools/blender/food.py` (`MODELS` table, ≤700 tris, `@top` anchor);
    - run `tools/blender/build_all.sh` (or `Blender -b --factory-startup --python tools/blender/food.py -- food_<id>`).
-4. `engine/SpriteAtlas.kt` → add the id to the icon `names` list so `IconBaker` makes `icon_<id>` for order bubbles. There are 12 slots of 112 px from y = 640; there's room for more rows.
+4. Icons: every item after `TRAY` gets an atlas icon cell automatically (`engine/SpriteAtlas.kt`, 92 px cells from y = 740, 11 per row; three rows fit 33 icons). The classic engine bakes it with `IconBaker`, the Godot one with `godot/icon_baker.gd`.
 5. UI card art: add the id to `FOODS` in `tools/blender/render_cards.py`, then render `card_food_<id>.png`. The Recipe Book card is created automatically from `Item.FOODS`.
-6. Add it to `Restaurants.menuFor()` from the restaurant where it should appear; station weights are set in `Restaurants.build()`.
-7. **Re-run `RestaurantFlowTest`.**
+6. Put it on a menu in `game/Menus.kt`: a classic menu (`CLASSIC`), a World Tour region's `SPECIALS`, or just the `POOL` (the tour picks from it). Order weights come from `Menus.weight` (mains, sides, drinks, sweets).
+7. **Re-run the unit tests**: `CarryOverTest` (something new everywhere, carried machines free, models and card present), `RestaurantFlowTest`, `TourTest`, and re-record `ClassicGoldenTest` only for an owner-approved classic change.
 
 ### A new restaurant (Store)
 Restaurants are played in `Stores.ALL` order; append new ones at the end.
@@ -230,6 +230,22 @@ Watch the summary `TourTest.tourPacing` prints (min / median / max minutes per s
 - For breaking changes, bump `version` and migrate in `fromJson`.
 
 ---
+
+## The Godot renderer (HD / Ultra)
+Gameplay is drawn by Godot 4.7.2 embedded as a library; the classic GLES3 engine is the **Classic** setting and the
+fallback. Design: `docs/GODOT_UPGRADE_PLAN.md`; runtime: `docs/ARCHITECTURE.md §6.2`.
+
+| Task | How |
+|---|---|
+| Change a shader, the scene or `main.gd` | Edit `godot/`, then `tools/godot/export.sh` (rebuilds `app/src/main/assets/godot/bunvoyage.pck`), then build the app. The pack is a build product: commit it with the source change |
+| Quick syntax check | `tools/godot/bin/Godot.app/Contents/MacOS/Godot --headless --path godot --quit-after 3` (the "leaked" lines at exit are harmless) |
+| Change the frame layout | Header offsets live in `render/godot/GodotSink.kt` **and** `godot/main.gd` (H_*): change both |
+| Profile on the phone (debug builds) | Write switches to the app's `files/godot_args.txt`, e.g. `adb shell "run-as com.ngstudio.burgerready sh -c 'echo perf > files/godot_args.txt'"`, start a restaurant and read `adb logcat | grep '\[perf\]'` (fps, Kotlin frame ms, GDScript apply ms, GPU ms, CPU render ms). Switches: `perf`, `scale=0.8`, `minscale=`, `noglow`, `noshadow`, `fxaa`, `msaa=0/2/4`, `filter=0..5`, `fog`, `fsr`, `unlit`, `simplelight`, `nosprites`, `noout`, `gl` (Compatibility renderer), `classic` (force the classic engine). Delete the file afterwards |
+| Godot tiers | `main.gd _set_tier`: HD = 2048 soft-low shadows, 2×MSAA, glow at night only, dynamic resolution 0.8–1.0; Ultra = 4096 soft shadows, 4×MSAA, glow, highlights |
+
+Measured on the Realme (Mali-G57 MP1, 720×1600): classic engine 60 fps; Godot HD 38–49 fps (the toon pass costs ~18 ms
+at full resolution, shadows ~5 ms, glow ~4 ms, FXAA ~7 ms, so FXAA is off); first restaurant ~0.35 s after PLAY
+thanks to the pre-warm on Home (2.9 s cold without it).
 
 ## Debug tools
 Debug builds only (`BuildConfig.DEBUG_TOOLS` / `DEBUG_AD_UNLOCK`):

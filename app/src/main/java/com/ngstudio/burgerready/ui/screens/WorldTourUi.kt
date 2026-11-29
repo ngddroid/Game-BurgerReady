@@ -129,7 +129,7 @@ fun WorldMapScreen(onBack: () -> Unit, onPlay: () -> Unit) {
                 val opened = d.stores.size
                 Panel(Modifier.fillMaxWidth()) {
                     Text("Bun Voyage, all over the world", style = Type.Heading)
-                    Text("$opened of ${Restaurants.TOTAL} restaurants open · ${App.repo.regionsComplete()} of ${Tour.REGIONS.size} regions stamped", style = Type.Small)
+                    Text("$opened of ${Restaurants.TOTAL} restaurants open · ${App.repo.regionsComplete()} of ${Tour.REGIONS.size} regions lit", style = Type.Small)
                     ProgressBar3D(opened.toFloat() / Restaurants.TOTAL, Modifier.fillMaxWidth().padding(top = 6.dp), color = BV.Teal, height = 14.dp)
                     if (!App.repo.worldTourOpen()) Text("The World Tour opens after Candy Kingdom's grand opening.", style = Type.Small.copy(color = BV.TomatoDark), modifier = Modifier.padding(top = 6.dp))
                 }
@@ -158,13 +158,13 @@ private fun ChapterCard(d: SaveData, chapter: Int, expanded: Boolean, onToggle: 
             Column(Modifier.weight(1f)) {
                 Text(if (chapter == 0) "CHAPTER 1" else "REGION $chapter OF ${Tour.REGIONS.size}", style = Type.Small.copy(fontSize = 10.sp, letterSpacing = 1.5.sp, color = BV.TealDark))
                 Text(if (reg != null) reg.name else "The Classic Voyage", style = Type.Heading.copy(fontSize = 18.sp), maxLines = 1)
-                Text(reg?.blurb ?: "Hazel's twelve pages, Bun Wagon to Candy Kingdom", style = Type.Small, maxLines = 2)
+                Text(reg?.blurb ?: "Twelve lots of Bun Street, Bun Wagon to Candy Kingdom", style = Type.Small, maxLines = 2)
                 if (reg != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Portrait(reg.host, 22.dp); Text("  Host: ${reg.host.displayName} · ${Tour.perkText(reg.perk, Tour.perkAmount(reg.perk, 0))}+", style = Type.Small.copy(fontSize = 10.5.sp), maxLines = 1)
                 }
             }
             Box(Modifier.clip(RoundedCornerShape(8.dp)).border(2.dp, if (done == idx.size) BV.Tomato else BV.CocoaSoft, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                Text(if (done == idx.size) "STAMPED" else "$done / ${idx.size}", style = Type.Small.copy(fontSize = 10.sp, color = if (done == idx.size) BV.Tomato else BV.CocoaSoft))
+                Text(if (done == idx.size) "LIT" else "$done / ${idx.size}", style = Type.Small.copy(fontSize = 10.sp, color = if (done == idx.size) BV.Tomato else BV.CocoaSoft))
             }
         }
         if (expanded) {

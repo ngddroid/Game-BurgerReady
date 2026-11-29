@@ -86,7 +86,9 @@ import com.ngstudio.burgerready.game.StatsCalc
 import com.ngstudio.burgerready.game.Stores
 import com.ngstudio.burgerready.game.Upgrade
 import com.ngstudio.burgerready.render.GameSession
+import com.ngstudio.burgerready.render.GameHost
 import com.ngstudio.burgerready.render.GameSurfaceView
+import com.ngstudio.burgerready.render.godot.GodotGameHost
 import com.ngstudio.burgerready.render.HudState
 import com.ngstudio.burgerready.render.SessionSnapshot
 import com.ngstudio.burgerready.render.VisualStyle
@@ -157,6 +159,14 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     var cardToast by remember { mutableStateOf("") }
     // ---- story (game/Story.kt) and gold stars (game/GoldStars.kt)
     val completeOnEntry = remember(store) { repo.data.isComplete(store) }
+    // first visit (nothing bought yet): show what came along from the last restaurant and what is new here
+    var arrival by remember(store) {
+        mutableStateOf(run {
+            val bought = repo.data.progressOf(store).done.any { id -> cfg.pads.getOrNull(id)?.let { it.cost > 0L } == true }
+            val prev = Restaurants.previousMenu(cfg.index)
+            if (bought || prev == null) null else Arrival(cfg.menu.filter { it in prev }, cfg.menu.filter { it !in prev })
+        })
+    }
     var beat by remember { mutableStateOf<Beat?>(null) }
     var beatScene by remember { mutableStateOf(false) }
     var nextBeatAt by remember { mutableLongStateOf(System.currentTimeMillis() + 2600L) }
@@ -168,12 +178,29 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     val theme = Cosmetics.THEMES.firstOrNull { it.id == d.selectedTheme } ?: Cosmetics.THEMES[0]
     val style = remember(store) { VisualStyle(Stores.byId(store), theme, skin.species, skin.hat, skin.apron, pet?.model?.takeIf { it.isNotEmpty() }) }
 
-    val view = remember(store) { GameSurfaceView(context, App.quality(context)) }
+    // Godot draws gameplay where it can run (docs/GODOT_UPGRADE_PLAN.md); the classic GLES3 engine otherwise.
+    val view: GameHost = remember(store) {
+        (if (App.useGodot(context)) (context as? android.app.Activity)?.let { GodotGameHost.create(it, App.godotTier(context)) } else null)
+            ?: GameSurfaceView(context, App.quality(context))
+    }
+    val godot = view is GodotGameHost
+    // Smooth pacing: on 90 Hz screens ask for 90 Hz while playing; Godot then runs at an even 45 or 90 fps (main.gd)
+    DisposableEffect(godot) {
+        val win = (context as? android.app.Activity)?.window
+        val before = win?.attributes?.preferredDisplayModeId ?: 0
+        if (godot && win != null) {
+            @Suppress("DEPRECATION") val disp = win.windowManager.defaultDisplay
+            val cur = disp.mode
+            val best = disp.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.maxByOrNull { it.refreshRate }
+            if (best != null && best.refreshRate > cur.refreshRate + 1f) win.attributes = win.attributes.apply { preferredDisplayModeId = best.modeId }
+        }
+        onDispose { if (win != null && godot) win.attributes = win.attributes.apply { preferredDisplayModeId = before } }
+    }
     val saver = remember(store) { Saver(store) }
     val session = remember(store) {
         GameSession(cfg, repo.stats(), style, repo.data.bucks, repo.data.progressOf(store),
             onEvent = { e, item, a -> onGameEvent(e, item, a) },
-        ).also { saver.prev = it.world.snapshot() }
+        ).also { saver.prev = it.world.snapshot(); it.intro = arrival != null }
     }
     fun saveNow() { session.snapshot?.let { saver.commit(it) { c -> cardToast = "New recipe card: $c" } } }
     /** Gold stars count what happens after the restaurant is finished: from the start of a visit, or from the moment it was finished. */
@@ -185,6 +212,8 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     }
     fun finishBeat(b: Beat) {
         repo.markStorySeen(b.id)
+        // in-play cards close by themselves: say where to read them again (docs/STORY_SCRIPT.md Part C)
+        if (!beatScene && cardToast.isEmpty()) cardToast = "Saved in the Bun Street book"
         beat = null
         nextBeatAt = System.currentTimeMillis() + 9000L
         when (b.trigger) {
@@ -200,7 +229,7 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     }
 
     LaunchedEffect(session) {
-        view.game.session = session
+        view.session = session
         App.audio.playMusic("level_calm", "level_rush")
         App.audio.startLoop("sizzle_loop", 0.18f)
     }
@@ -215,11 +244,11 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
         onDispose { lifecycle.removeObserver(obs) }
     }
     DisposableEffect(store) {
-        view.onResume()
+        view.resumeHost()
         onDispose {
-            view.game.session = null
-            view.onPause()
-            // The GL thread is paused now: read the final state directly (including unapplied UI purchases).
+            view.session = null
+            view.pauseHost()
+            // No frame uses the session any more: read the final state directly (including unapplied UI purchases).
             val w = session.world
             w.cash = (w.cash + session.cashAdjust.getAndSet(0L)).coerceAtLeast(0L)
             saver.commit(w.snapshot())
@@ -264,7 +293,8 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     // the NEW RESTAURANT pad was bought
     LaunchedEffect(hud.expanded) {
         if (!hud.expanded || expandedTo != null) return@LaunchedEffect
-        delay(900)
+        // first the camera pans to the lot next door and the new restaurant rises there (GameLoop / WorldView)
+        delay(if (cfg.isLast || cfg.isTourEnd) 900 else 3600)
         saveNow()
         val next = repo.openNextRestaurant(store)
         if (next != null) {
@@ -274,7 +304,9 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     }
     LaunchedEffect(cardToast) { if (cardToast.isNotEmpty()) { delay(2600); cardToast = "" } }
     // Story director: at most one beat at a time, a pause between milestone beats, never over menus.
-    LaunchedEffect(hud.cues, hud.built, beat, paused, upgrades, expandedTo, voyageDone, tourDone) {
+    LaunchedEffect(hud.cues, hud.built, beat, paused, upgrades, expandedTo, voyageDone, tourDone, view.firstFrame.value) {
+        // nothing is told before the restaurant is on screen (a cold Godot start can take a few seconds)
+        if (!view.firstFrame.value) return@LaunchedEffect
         if (beat != null || paused || upgrades || expandedTo != null || voyageDone || tourDone) return@LaunchedEffect
         val wait = nextBeatAt - System.currentTimeMillis()
         // the grand finale doesn't wait for the pause between beats
@@ -310,23 +342,35 @@ fun GameScreen(store: String, onExit: () -> Unit, onOpen: (String) -> Unit) {
     val curtain = remember(store) { Animatable(1f) }
     LaunchedEffect(view.firstFrame.value) { if (view.firstFrame.value) curtain.animateTo(0f, tween(280)) }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFFFFE9C8))) {
-        AndroidView({ view }, Modifier.fillMaxSize())
-        if (curtain.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = curtain.value }.background(Color(0xFFFFF2DB)))
+    // With Godot the 3D view is a layer behind the Compose UI, so this screen stays transparent over it.
+    Box(Modifier.fillMaxSize().background(if (godot) Color.Transparent else Color(0xFFFFE9C8))) {
+        AndroidView({ view.view }, Modifier.fillMaxSize())
+        if (curtain.value > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = curtain.value }.background(Color(0xFFFFF2DB))) {
+            // a slow first start (cold Godot engine): say what is happening instead of a blank screen
+            var slow by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { delay(600); slow = true }
+            if (slow) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                VectorLoadingBurger()
+                Text("Opening the kitchen…", style = Type.Heading.copy(fontSize = 18.sp, color = BV.Cocoa), modifier = Modifier.padding(top = 10.dp))
+            }
+        }
         JoystickOverlay(view)
         // In-game story cards sit at the top, under the trackers: the bottom half is where players steer from.
         val cardBeat = beat?.takeIf { !beatScene && !paused && !upgrades }
-        if (expandedTo == null && !voyageDone && !tourDone) Hud(hud, cardToast, tracker, showTip = beat == null,
+        val shown = view.firstFrame.value
+        if (shown && expandedTo == null && !voyageDone && !tourDone) Hud(hud, cardToast, tracker, showTip = beat == null,
             story = cardBeat?.let { b -> { DialogueCard(b, compact = true) { finishBeat(b) } } },
             onPause = { paused = true; session.paused = true; saveNow() },
             onUpgrades = { upgrades = true })
         CoinFly(hud)
-        WelcomeBanner(cfg.name, when {
+        if (shown) WelcomeBanner(cfg.name, when {
             completeOnEntry && !cfg.isTour -> "Gold stars here: ${GoldStars.count(repo.data.goldOf(store))} / 3"
             cfg.isTour -> "${Tour.REGIONS[Tour.regionOf(cfg.index)].name} · stop ${Tour.stepOf(cfg.index) + 1} of ${Tour.PER_REGION}"
             hud.built == 0 -> "Stand on the glowing pad to build!"
+            arrival != null -> "Your new restaurant!"
             else -> "Welcome back, chef!"
         })
+        if (shown && arrival != null && beat == null && !paused && expandedTo == null) ArrivalCard(arrival!!) { arrival = null }
         if (upgrades) UpgradesSheet(hud.cash, session) { upgrades = false }
         if (paused && expandedTo == null) PauseMenu(
             onResume = { paused = false; session.paused = false; App.audio.resumeMusic() },
@@ -528,6 +572,58 @@ private fun WelcomeBanner(name: String, sub: String) {
     }
 }
 
+/** A burger that gently bobs: the loading mark on the entry curtain. */
+@Composable
+private fun VectorLoadingBurger() {
+    com.ngstudio.burgerready.ui.kit.VectorBurger(Modifier.size(64.dp).bob(8f, 900))
+}
+
+/** What a first visit to a restaurant inherits and introduces (game/Menus.kt). */
+private class Arrival(val carried: List<Item>, val fresh: List<Item>)
+
+/**
+ * First visit: "Your kitchen came along!" with the machines that are already built here, and the new item(s) and
+ * machine(s) to build. Shown after the welcome banner; a tap or 6 s closes it.
+ */
+@Composable
+private fun ArrivalCard(a: Arrival, onDone: () -> Unit) {
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(2500); show = true; App.sfx("ui_popup"); delay(6000); show = false; delay(300); onDone() }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(show, Modifier.align(Alignment.TopCenter).padding(top = 150.dp), enter = scaleIn(spring(dampingRatio = 0.55f)) + fadeIn(), exit = fadeOut(tween(250))) {
+            Column(
+                Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(22.dp)).background(BV.Cocoa).padding(3.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(BV.Cream).clickable { show = false; onDone() }.padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (a.carried.isNotEmpty()) {
+                    Text("Your kitchen came along!", style = Type.Heading.copy(fontSize = 18.sp))
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (it in a.carried.take(7)) ArtImage("card_food_${it.id}", Modifier.size(38.dp)) { GameIcon(GIcon.HAT, 30.dp) }
+                    }
+                    val names = if (a.carried.size <= 4) a.carried.joinToString(", ") { it.label }
+                        else a.carried.take(3).joinToString(", ") { it.label } + " and ${a.carried.size - 3} more"
+                    Text(names + if (a.carried.size == 1) " is ready to cook" else " are ready to cook",
+                        style = Type.Small, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (a.fresh.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(BV.Tomato).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                        Text("NEW HERE", style = Type.Button.copy(fontSize = 14.sp))
+                    }
+                    for (it in a.fresh) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ArtImage("card_food_${it.id}", Modifier.size(46.dp)) { GameIcon(GIcon.HAT, 36.dp) }
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text(it.label, style = Type.Heading.copy(fontSize = 17.sp))
+                            Text("Build the ${it.station?.label ?: "machine"} to serve it", style = Type.Small)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Kitchen upgrades without leaving the restaurant (paid from the cash in hand). */
 @Composable
 private fun UpgradesSheet(cash: Long, session: GameSession, onClose: () -> Unit) {
@@ -628,12 +724,22 @@ private fun ExpandOverlay(oldName: String, oldId: String, next: String, onGo: ()
     var confetti by remember { mutableIntStateOf(0) }
     val a = remember { Animatable(0f) }
     LaunchedEffect(Unit) { confetti++; a.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 260f)) }
+    // the card pops in right after the completion scene: a tap meant for its last line must not press LET'S GO or HOME
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(700); armed = true }
     Box(Modifier.fillMaxSize().background(Color(0xCC1E1420)), contentAlignment = Alignment.Center) {
         Box(Modifier.size(480.dp).graphicsLayer { alpha = 0.5f }.clip(CircleShape)) { Sunburst(Modifier.fillMaxSize()) }
         Box(Modifier.graphicsLayer { scaleX = a.value; scaleY = a.value }) {
             Panel(Modifier.width(330.dp).padding(top = 28.dp)) {
               Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(30.dp))
+                // the Street Post's headline (docs/STORY_SCRIPT.md): every finished restaurant is a lot lit again
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF3E6CF))
+                    .border(1.5.dp, BV.Cocoa.copy(alpha = 0.35f), RoundedCornerShape(10.dp)).padding(vertical = 6.dp, horizontal = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("STREET POST", style = Type.Small.copy(letterSpacing = 3.sp, fontSize = 10.sp, color = BV.CocoaSoft))
+                    Text("Lights on at $oldName!", style = Type.Heading.copy(fontSize = 17.sp, textAlign = TextAlign.Center))
+                }
                 Text("$oldName is fully built and keeps earning ${formatNum(App.repo.incomeRate(oldId).toLong())} Bucks/hour while you're away.",
                     style = Type.Body.copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
@@ -644,13 +750,20 @@ private fun ExpandOverlay(oldName: String, oldId: String, next: String, onGo: ()
                 Spacer(Modifier.height(8.dp))
                 Text(if (regionDone) "NEXT REGION" else "NEXT STOP", style = Type.Small.copy(color = BV.TealDark, letterSpacing = 2.sp))
                 OutlinedText(s.name, size = 26.sp, color = BV.Mustard)
-                Text(if (nextRegion != null) "${nextRegion.name} · stop ${Tour.stepOf(Restaurants.indexOf(next)) + 1} of ${Tour.PER_REGION} · ${s.perk}" else "New menu, new look · ${s.perk}",
+                Text(if (nextRegion != null) "${nextRegion.name} · stop ${Tour.stepOf(Restaurants.indexOf(next)) + 1} of ${Tour.PER_REGION} · ${s.perk}" else s.perk,
                     style = Type.Small.copy(textAlign = TextAlign.Center))
+                // carry-over (game/Menus.kt): what comes along and what is new there
+                val fresh = remember(next) { val n = Restaurants.config(next).menu; n.filter { it !in Restaurants.config(oldId).menu } }
+                if (fresh.isNotEmpty()) Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(BV.Mint.copy(alpha = 0.22f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    ArtImage("card_food_${fresh[0].id}", Modifier.size(30.dp)) { GameIcon(GIcon.HAT, 24.dp) }
+                    Text(" Your kitchen comes along · New: " + fresh.joinToString(", ") { it.label }, style = Type.Small.copy(color = BV.Cocoa))
+                }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { GemIcon(26.dp); OutlinedText(if (regionDone) " +40" else " +15", size = 22.sp, color = BV.Gem) }
                 Spacer(Modifier.height(12.dp))
-                GameButton("LET'S GO!", Modifier.fillMaxWidth().pulse(0.97f, 1.03f), color = BV.Mint, dark = BV.MintDark, height = 58.dp, textSize = 24.sp) { onGo() }
+                GameButton("LET'S GO!", Modifier.fillMaxWidth().pulse(0.97f, 1.03f), color = BV.Mint, dark = BV.MintDark, height = 58.dp, textSize = 24.sp) { if (armed) onGo() }
                 Spacer(Modifier.height(8.dp))
-                GameButton("HOME", Modifier.fillMaxWidth(), color = BV.Cream, dark = BV.CreamDark, height = 44.dp, textSize = 16.sp, sound = "ui_back") { onHome() }
+                GameButton("HOME", Modifier.fillMaxWidth(), color = BV.Cream, dark = BV.CreamDark, height = 44.dp, textSize = 16.sp, sound = "ui_back") { if (armed) onHome() }
               }
             }
             Ribbon(if (regionDone) "REGION COMPLETE!" else "RESTAURANT COMPLETE!", Modifier.align(Alignment.TopCenter).width(320.dp), color = if (regionDone) BV.Mustard else BV.Mint, dark = if (regionDone) BV.MustardDark else BV.MintDark, size = 21.sp)
@@ -660,7 +773,7 @@ private fun ExpandOverlay(oldName: String, oldId: String, next: String, onGo: ()
 }
 
 @Composable
-private fun JoystickOverlay(view: GameSurfaceView) {
+private fun JoystickOverlay(view: GameHost) {
     val j = view.joystick
     // Reads the touch version in the draw phase only: no per-frame recomposition and no redraw while idle
     // (a frame loop here kept the whole Compose layer redrawing at 60 Hz, competing with the GL thread).
@@ -745,18 +858,18 @@ data class Tracker(val gold: String? = null, val goldMask: Int = 0, val task: St
 }
 
 private fun sceneHeader(b: Beat, index: Int): String = when {
-    b.id == "tour_open" -> "THE GOLDEN BOOK"
+    b.id == "tour_open" -> "THE WORLD TOUR"
     index >= Restaurants.CLASSIC && b.trigger == Trigger.ARRIVE -> "WORLD TOUR · REGION ${Tour.regionOf(index) + 1} OF ${Tour.REGIONS.size}"
-    index >= Restaurants.CLASSIC && b.trigger == Trigger.COMPLETE -> "REGION ${Tour.regionOf(index) + 1} STAMPED"
-    b.id == "tour_finale" -> "THE WORLD TOUR"
+    index >= Restaurants.CLASSIC && b.trigger == Trigger.COMPLETE -> "REGION ${Tour.regionOf(index) + 1} LIT"
+    b.id == "tour_finale" -> "THE LAST LOT"
     else -> sceneHeaderClassic(b, index)
 }
 
 private fun sceneHeaderClassic(b: Beat, index: Int): String = when (b.trigger) {
-    Trigger.COMPLETE -> "PAGE ${index + 1} STAMPED"
-    Trigger.FINALE -> "THE LAST PAGE"
+    Trigger.COMPLETE -> "LOT ${index + 1} LIT"
+    Trigger.FINALE -> "LIGHTS ON"
     Trigger.POSTGAME -> "WHAT'S NEXT?"
-    Trigger.EPILOGUE -> "THE GOLDEN BOOK"
+    Trigger.EPILOGUE -> "THE GOLDEN GUIDE"
     else -> "STORY"
 }
 
@@ -772,7 +885,7 @@ private fun VoyageCompleteOverlay(onTour: () -> Unit, onKeep: () -> Unit, onHome
             Panel(Modifier.width(330.dp).padding(top = 28.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(30.dp))
-                    Text("All twelve pages of Hazel's book are stamped.", style = Type.Body.copy(textAlign = TextAlign.Center))
+                    Text("All twelve lots of Bun Street are lit.", style = Type.Body.copy(textAlign = TextAlign.Center))
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) { StarIcon(34.dp); OutlinedText(" THE GOLDEN TOUR", size = 22.sp, color = BV.Gold) }
                     Text("Every finished restaurant has 3 gold stars to earn. Each pays gems and boosts its idle income for good.",
@@ -788,7 +901,7 @@ private fun VoyageCompleteOverlay(onTour: () -> Unit, onKeep: () -> Unit, onHome
                     GameButton("HOME", Modifier.fillMaxWidth(), color = BV.Cream, dark = BV.CreamDark, height = 44.dp, textSize = 16.sp, sound = "ui_back") { onHome() }
                 }
             }
-            Ribbon("VOYAGE COMPLETE!", Modifier.align(Alignment.TopCenter).width(320.dp), color = BV.Mustard, dark = BV.MustardDark, size = 22.sp)
+            Ribbon("BUN STREET IS LIT!", Modifier.align(Alignment.TopCenter).width(320.dp), color = BV.Mustard, dark = BV.MustardDark, size = 22.sp)
         }
         ConfettiBurst(confetti, Modifier.fillMaxSize())
     }
@@ -807,7 +920,7 @@ private fun TourCompleteOverlay(onKeep: () -> Unit, onHome: () -> Unit) {
             Panel(Modifier.width(330.dp).padding(top = 28.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(30.dp))
-                    Text("${Restaurants.TOTAL} restaurants in ${Tour.REGIONS.size + 1} chapters. The golden book is full.", style = Type.Body.copy(textAlign = TextAlign.Center))
+                    Text("${Restaurants.TOTAL} lots in ${Tour.REGIONS.size + 1} chapters. The whole street is lit, all the way around the world.", style = Type.Body.copy(textAlign = TextAlign.Center))
                     Text("Every restaurant keeps earning, and every one is still yours to play.", style = Type.Small.copy(textAlign = TextAlign.Center), modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(12.dp))
                     GameButton("KEEP COOKING", Modifier.fillMaxWidth(), color = BV.Mint, dark = BV.MintDark, height = 56.dp, textSize = 22.sp) { onKeep() }

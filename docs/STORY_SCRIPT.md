@@ -1,937 +1,270 @@
-# Bun Voyage! — Story Script (round 3, 2026-11-28)
-
-What the story adds, who is in it, and every line the game shows. **The lines live in code** (`game/Story.kt`, the single
-source of truth); the per-restaurant section below was generated from it. Rules for writing more are at the end.
-
-Everything here is original: names, characters, places and beats were written for this game. No text, names or story
-beats are taken from other games or brands.
-
-## 1. What our story was missing
-The gap analysis (`docs/GAP_ANALYSIS.md` §4) found: a mascot with no reason to travel, no recurring characters, no
-dialogue, no goal beyond "next restaurant", nothing after restaurant 12, and tutorial text in a neutral system voice.
-The genre leaders mostly frame progress with a goal (restore, renovate, expand) and a small cast; few arcade-idle games
-give the *travel* itself a reason. That is our hook.
-
-## 2. Premise: why Chef Patty is on a "Bun Voyage"
-Hazel, a gruff, warm old bear, drove a little burger wagon around for forty years. Patty the corgi washed her dishes.
-On the day Hazel retires she hands Patty two things: the keys to the Bun Wagon, and her battered **Voyage Book**, a
-sketchbook of twelve places she always meant to open a restaurant and never did.
-
-> Fill every page, and send me a postcard from each one.
-
-Every restaurant is a page of the book. Finishing one (buying NEW RESTAURANT) stamps the page and sends Hazel a
-postcard; her reply points to the next page. The title is Hazel's goodbye pun: *bun voyage, kid.*
-
-**The player's goal, in one line:** fill Hazel's twelve pages, then earn the gold stars that turn every page gold.
-
-## 3. Cast
-Small, recurring, each with one clear voice. Portraits are rendered from the game's own character models
-(`tools/blender/render_ui.py cast` → `assets/ui/cast_*.png`); if one is missing, the guest head of the same species is
-shown instead.
-
-| Character | Who | Voice | Arc | Look |
-|---|---|---|---|---|
-| **Chef Patty** (corgi) | The player. Ex-dishwasher, now a chef | Upbeat, brave, a little unsure at first. Exclamation marks, short sentences | From "I just wash the dishes" to running twelve restaurants and a family of misfits | Existing `skin_patty` |
-| **Hazel** (bear) | Mentor; retired wagon cook | Warm, gruff, kitchen proverbs, calls Patty "kid". Never more than two sentences | Sends postcards from home; promises to come to the last opening and does | Bear, white toque, brown apron |
-| **Fenna** (fox) | Rival; owns *Fast Lane Burgers*, robot kiosks | Smug, fast, loves numbers ("nine seconds flat"), calls Patty "corgi" or "sweetie" | Always opens next door. Loses the desert race, freezes at the lodge, catches fire at the volcano; Patty helps. Learns to grill by hand and becomes Patty's partner | Fox, navy cap and apron |
-| **Dot** (duck) | Patty's first and most loyal regular | Breathless, delighted, always "the usual, please" (extra pickles) | Follows Patty by ferry, plane and rocket; her newsletter grows from 12 to 400 readers | Duck, teal beanie, yellow apron |
-| **Scraps** (raccoon) | The thief behind the raccoon trouble | Cheeky, then sheepish | Steals from the Lodge on; at the Dome admits nobody ever offered him a burger; at Candy Kingdom returns the loot and takes a dishwashing job, exactly where Patty started | Raccoon, red bandana |
-| **Clementine** (cat) | Food critic | Dry one-liners, reviews in stars | Her verdicts mark the milestones; after the finale she opens the Golden Tour | Cat, lilac beret |
-
-The gameplay already had a food critic, a raccoon thief, VIPs, rushes and a drive-thru. The cast gives each of those a
-face, so a mechanic and its story beat arrive together.
-
-## 4. How beats are shown (implementation summary)
-- **Speech cards**: portrait, name tag, one bubble at a time, typewriter text. Tap to continue. In-game milestone
-  cards sit at the top, under the HUD, away from where players steer, and only a deliberate tap advances them; they
-  also advance by themselves after a few seconds, so a beat never holds up play, and the restaurant keeps running
-  underneath. Cut-scenes keep the card at the bottom. Completion, finale, post-game, epilogue and the Home prologue are
-  short **cut-scenes** with the game paused; they wait for taps, so nobody misses one by looking away.
-- **Triggers:** arrival (first visit, after the welcome banner), a milestone *cue* seen in the running restaurant
-  (first table, first hire, drive-thru, rush, critic, raccoon, grease fire, VIP, ×2 combo, half built), completion
-  (NEW RESTAURANT bought), and the finale (the last restaurant fully built). At most one beat at a time, with a
-  cool-down between milestone beats.
-- **Shown once**, saved in `SaveData.story`. The **Voyage Book** (Play tab → Voyage) lists every page: stamped pages,
-  gold stars, and all beats seen, to re-read.
-- **Saves from before round 3:** restaurants that were already finished stay quiet (their beats are readable in the
-  Voyage Book), and Home plays a short prologue once so the premise is not lost.
-
-## 5. The arc, restaurant by restaurant
-Each restaurant has an arrival beat, one or two mid-build beats tied to a milestone, and a completion beat that sets up
-the next page. Act one (1–4) sets up the book, the rival and the regular; act two (5–8) is the rivalry and the road;
-act three (9–12) turns rivals and thieves into a team and brings Hazel to the last opening.
-
-### 1. Bun Wagon
-
-**Arrival** — *The Keys*
-
-- **Hazel:** Forty years I drove this wagon, Patty. Today it's yours.
-- **Patty:** Mine? Hazel, I just wash the dishes!
-- **Hazel:** Then you know where every crumb hides. Take my Voyage Book too.
-- **Patty:** Twelve pages… twelve places?
-- **Hazel:** Places I always meant to cook. Fill them for me, starting here.
-- **Hazel:** See that glowing pad? Stand on it to build your first grill.
-
-**Mid-build:** first table built — *The First Regular*
-
-- **Dot:** Is this the Bun Wagon? I'm Dot, your first regular!
-- **Patty:** We have regulars?
-- **Dot:** You do now. Extra pickles, please!
-
-**Mid-build:** first hire — *A Team of Two*
-
-- **Hazel:** A cashier! Now you cook while they serve.
-- **Patty:** Feels strange, giving orders.
-- **Hazel:** You're not giving orders, kid. You're building a team.
-
-**Completion** (NEW RESTAURANT bought) — *Page One*
-
-- **Hazel:** Page one, stamped. I knew you could do it.
-- **Patty:** Where to next, Hazel?
-- **Hazel:** Page two is by the sea. Salt air makes everything tastier.
-- **Patty:** Bun voyage, little wagon!
-
-### 2. Seaside Shack
-
-**Arrival** — *The Fox Next Door*
-
-- **Patty:** Sand, sun and a shack of my own!
-- **Fenna:** Cute shack. I'm Fenna, from Fast Lane Burgers.
-- **Fenna:** My robots flip a burger in nine seconds flat.
-- **Patty:** Do they taste like anything?
-- **Fenna:** Taste is a rounding error, sweetie.
-
-**Mid-build:** a food critic arrives — *The Critic*
-
-- **Clementine:** I'm Clementine, food critic. I have eaten everywhere.
-- **Clementine:** Impress me, corgi. Fast service, full order.
-- **Patty:** One perfect burger, coming up!
-
-**Mid-build:** half the restaurant built — *A Long Way for Lunch*
-
-- **Dot:** Two ferries, one bus and a bike. Worth it!
-- **Patty:** Dot! You came all this way?
-- **Dot:** Regulars follow their chef. The usual, please!
-
-**Completion** (NEW RESTAURANT bought) — *Postcard Two*
-
-- **Hazel:** Got your postcard! Page two, stamped.
-- **Hazel:** Next page has a jukebox and a checkered floor. A real diner.
-- **Fenna:** A diner? I'm opening a bigger one.
-- **Patty:** See you there, Fenna!
-
-### 3. Retro Diner
-
-**Arrival** — *Jukebox Nights*
-
-- **Patty:** Checkered floors and a jukebox! Hazel would love it here.
-- **Hazel:** I danced on that floor once, badly. Make those cheeseburgers sing!
-
-**Mid-build:** drive-thru built — *The Window*
-
-- **Fenna:** A drive-thru window? Copying my homework?
-- **Patty:** Hazel's wagon had a window before you were born!
-- **Hazel:** Ha! Drop food at the window, then serve the cars.
-
-**Mid-build:** first grease fire — *Grease Fire!*
-
-- **Hazel:** Grease fire! Stand by the grill until it's out.
-- **Hazel:** Don't panic. Kitchens run hot, chefs stay cool.
-
-**Completion** (NEW RESTAURANT bought) — *The Newsletter*
-
-- **Dot:** Best cheeseburger ever! It's going in my newsletter!
-- **Patty:** You have a newsletter?
-- **Dot:** Twelve readers! Next stop, the mountains?
-- **Hazel:** Pack a scarf, Patty. Page four is chilly.
-
-### 4. Mountain Lodge
-
-**Arrival** — *Snow on the Roof*
-
-- **Patty:** Brrr! Snow on the roof, fire in the grill.
-- **Hazel:** Lodge folk come in hungry. Double stacks, kid, and lots of them.
-
-**Mid-build:** a raccoon thief appears — *Scraps*
-
-- **Scraps:** Nice fries. Mine now!
-- **Patty:** Hey! Come back here!
-- **Hazel:** That's Scraps. Run into him and he drops the loot!
-
-**Mid-build:** half the restaurant built — *Frozen Robots*
-
-- **Fenna:** My kiosks froze solid. Mind if I warm up in here?
-- **Patty:** Grab a seat. Cocoa's on the house.
-- **Fenna:** …Thanks. Don't tell anyone.
-
-**Completion** (NEW RESTAURANT bought) — *City Lights Ahead*
-
-- **Hazel:** Four pages! Next is the big city: rooftops, lights and VIPs.
-- **Scraps:** City, huh? Bigger bins…
-- **Patty:** I heard that, Scraps!
-
-### 5. City Rooftop
-
-**Arrival** — *Her Town*
-
-- **Patty:** The whole city is glowing down there!
-- **Fenna:** Welcome to my town, corgi. Rooftop rent is brutal.
-- **Patty:** So is my grill. Let's cook!
-
-**Mid-build:** first VIP guest — *Very Important Paws*
-
-- **Dot:** Psst! The guest with the sparkle is a VIP.
-- **Dot:** VIPs tip triple. Serve them first!
-
-**Mid-build:** first rush hour — *Rush Hour*
-
-- **Hazel:** Here comes rush hour! Keep the counter stocked.
-- **Hazel:** Don't stop moving. A walkout breaks your combo.
-
-**Completion** (NEW RESTAURANT bought) — *Four Stars*
-
-- **Clementine:** Rooftop review: four stars. The fifth is for the shake.
-- **Patty:** Hazel! We got a real review!
-- **Hazel:** Frame it, then head for the desert. They love a drive-in.
-
-### 6. Desert Drive-In
-
-**Arrival** — *The Race*
-
-- **Fenna:** Drive-thru race. Your window against my Fast Lane.
-- **Fenna:** Loser buys the sodas.
-- **Patty:** You're on!
-
-**Mid-build:** drive-thru built — *Open Window*
-
-- **Patty:** Window's open! Bring on the cars!
-- **Hazel:** Drivers hate waiting. Keep that window stocked.
-
-**Mid-build:** half the restaurant built — *Dot Counts*
-
-- **Fenna:** My robots served more cars than you.
-- **Dot:** But half your cars left hungry. I counted.
-- **Fenna:** You… counted?
-
-**Completion** (NEW RESTAURANT bought) — *Sodas on Me*
-
-- **Fenna:** Fine, you win. Sodas are on me.
-- **Patty:** Stay for a burger?
-- **Fenna:** One. For research.
-- **Hazel:** Page seven is all neon. Tokyo, here comes Patty!
-
-### 7. Tokyo Neon Alley
-
-**Arrival** — *Neon Nights*
-
-- **Patty:** So many lights! So many hungry faces!
-- **Dot:** I learned three words on the plane. All three mean 'burger'.
-
-**Mid-build:** combo reaches x2 — *Combo City*
-
-- **Hazel:** Hear that? Fast service builds a combo.
-- **Hazel:** Keep the chain going and the tips keep climbing!
-
-**Mid-build:** a raccoon thief appears — *Stowaway*
-
-- **Scraps:** Fancy meeting you here, chef!
-- **Patty:** Scraps? You followed me to Tokyo?
-- **Scraps:** The fries are crunchier here. It's business.
-
-**Completion** (NEW RESTAURANT bought) — *Worth the Flight*
-
-- **Clementine:** Tokyo verdict: worth the flight.
-- **Patty:** Seven pages, Hazel!
-- **Hazel:** Past halfway! Next, a treehouse in the jungle.
-
-### 8. Jungle Treehouse
-
-**Arrival** — *Up a Tree*
-
-- **Patty:** A kitchen in a tree! How do the guests get up here?
-- **Dot:** Very carefully.
-
-**Mid-build:** half the restaurant built — *Taking Notes*
-
-- **Fenna:** My investors left. Robot kiosks don't climb trees.
-- **Patty:** So what will you do now?
-- **Fenna:** Watch you cook. Take notes.
-
-**Mid-build:** first rush hour — *Jungle Rush*
-
-- **Hazel:** Jungle rush! Nobody cooks alone, so let your helpers help.
-
-**Completion** (NEW RESTAURANT bought) — *A Volcano?*
-
-- **Hazel:** Eight pages! I drew the next one, a volcano, when I was young.
-- **Patty:** A grill on a volcano? Hot!
-
-### 9. Volcano Grill
-
-**Arrival** — *Warm Floors*
-
-- **Patty:** The floor is warm and the grill is warmer. Let's cook!
-- **Hazel:** Mind the grease out there. Fires love a volcano.
-
-**Mid-build:** first grease fire — *Fire Next Door*
-
-- **Fenna:** Patty, my kiosk is on fire! Can you… help me?
-- **Patty:** Grab an extinguisher. We'll do it together!
-
-**Mid-build:** half the restaurant built — *Why Help?*
-
-- **Fenna:** Why did you help me? I'm your rival.
-- **Patty:** Hazel says a kitchen is a team. Even the one next door.
-
-**Completion** (NEW RESTAURANT bought) — *First Lesson*
-
-- **Fenna:** Teach me to grill, Patty. A real burger, by hand.
-- **Patty:** Lesson one: you can't rush a patty.
-- **Hazel:** Next page is space. Don't ask me how I drew that.
-
-### 10. Space Station Diner
-
-**Arrival** — *Low Gravity*
-
-- **Patty:** Low gravity! I can carry two extra burgers!
-- **Hazel:** Can you hear me up there, kid? Strap down the ketchup.
-
-**Mid-build:** first hire — *400 Readers*
-
-- **Dot:** I took a rocket! My newsletter has 400 readers now!
-- **Patty:** Dot, you're famous!
-- **Dot:** WE are famous. The usual, please, in zero-g.
-
-**Mid-build:** first rush hour — *Hand-Flipped*
-
-- **Fenna:** Patty, look! I flipped a burger by hand, in space!
-- **Patty:** It's perfect! Well… it's round-ish.
-
-**Completion** (NEW RESTAURANT bought) — *Out of This World*
-
-- **Clementine:** Out of this world. And I don't say that lightly.
-- **Hazel:** Two pages left, and one is under the sea. Bring snorkels!
-
-### 11. Underwater Dome
-
-**Arrival** — *Under the Sea*
-
-- **Patty:** Fish outside every window. They look hungry too!
-- **Scraps:** Psst, I'm not stealing. Just… looking.
-
-**Mid-build:** a raccoon thief appears — *Old Habits*
-
-- **Scraps:** Sorry. Old habits.
-- **Patty:** Scraps, why do you keep stealing?
-- **Scraps:** Nobody ever just offered me a burger.
-- **Patty:** Well, I'm offering. Come by after closing.
-
-**Mid-build:** half the restaurant built — *Something Special*
-
-- **Hazel:** One page left after this. The last one is special.
-- **Patty:** Special how?
-- **Hazel:** You'll see, kid. You'll see.
-
-**Completion** (NEW RESTAURANT bought) — *The Last Page*
-
-- **Hazel:** The last page is Candy Kingdom. I'll meet you there.
-- **Patty:** You're coming? Really?
-- **Hazel:** To your grand opening? Wouldn't miss it.
-
-### 12. Candy Kingdom
-
-**Arrival** — *Sweet Ending*
-
-- **Patty:** Gumdrop trees and lollipop lamps! The last page!
-- **Dot:** I brought every issue of my newsletter. Signed!
-
-**Mid-build:** first hire — *A Job for Scraps*
-
-- **Scraps:** I brought back everything I took. Some fries are… vintage.
-- **Patty:** Keep them. How about a job instead?
-- **Scraps:** Me? I could wash dishes.
-- **Patty:** That's exactly how I started.
-
-**Mid-build:** half the restaurant built — *Partners*
-
-- **Fenna:** My crew wants to help. Real grills, no robots.
-- **Patty:** Welcome to the team, partner!
-
-## 6. Tutorial lines (Bun Wagon, Hazel's voice)
-Shown in the HUD tip box with Hazel's portrait while the first restaurant has fewer than 10 builds
-(`Story.tutorialTip`). Onboarding still has no skip button.
-
-| Situation | Line |
+# Bun Voyage! — Story Script v2: "Lights On, Bun Street"
+
+_2026-11-29. One document: what the market teaches (Part A), our own story idea (Part B), how it is delivered
+(Part C), every handwritten line (Part D) and how it is built and kept save-safe (Part E). The lines live in code
+(`game/Story.kt`, `game/TourStory.kt`, the source of truth); this script matches them. The full sourced market report is
+[`reports/Story in mobile restaurant games.md`](../reports/Story%20in%20mobile%20restaurant%20games.md); its notes are in
+`research_notes/Story in mobile restaurant games/`._
+
+Everything here is original: names, places, companies and lines were written for this game.
+
+---
+
+## Part A — What the market teaches
+
+### A1. Our own genre has no story, and players notice what that costs
+- The arcade-idle hits (Burger Please!, Pizza Ready!, My Mini Mart, My Perfect Hotel, Eatventure) have **no characters,
+  mascot or dialogue**: a one-line career pitch ("small counter to empire") and wordless arrow tutorials.
+- Their top complaints are **"every location plays the same"**, **content running out** and a late grind with nothing
+  new. One deconstruction found Burger Please! monotonous by session 6.
+- The one measured lever in the genre is **clear progress**: Burger Please! D1 rose 44% → 50% and CPI fell $0.41 →
+  $0.29 after adding progress bars.
+- Our carry-over kitchen + one new dish and machine per restaurant already answers "every location is the same". The
+  story's job is to **make that difference felt and give the journey a reason**, never to slow the arcade loop.
+
+### A2. Where story pays: the casual leaders
+- One spine everywhere: **play earns progress → progress unlocks a short story step → the place visibly changes**
+  (Homescapes, Gossip Harbor, Love & Pies, Royal Match areas).
+- The two top merge games are **café / restaurant rebuilds** after a disaster, with a named rival.
+- Only public before/after: Love & Pies D1 40% → 50.5% when its café-fire story arrived (sequential changes, not an A/B).
+  Royal Match is the counter-case: a light decoration meta beat a story meta in its own test. Story is a multiplier on a
+  good loop, not a replacement for one.
+- Nobody sells story progress; they sell the friction around it (moves, energy, passes, cosmetics).
+
+### A3. The cooking-story template
+- "Save the family restaurant / hometown from a comic corporate villain" (Diner DASH Adventures' Mr. Big, Chef &
+  Friends' robot-chef fast-food empire), a town of quirky residents, a slow mystery.
+- Locations tie to story three ways: travel stop + signature dish (Cooking Craze, Cooking Fever: no plot, one new
+  dish/appliance per place), venues owned by residents with a short arc (Diner DASH Adventures, Chef & Friends' "street
+  of restaurants"), or one place renovated room by room (Gossip Harbor).
+- Praise when noticed ("feels like an animated sitcom"); complaints are text walls, cheesy dialogue and tutorials you
+  cannot turn off — far fewer than complaints about energy and money.
+
+### A4. Hundreds of locations: a thin spine
+- The biggest long games run **one premise, a small recurring cast, and themed areas whose novelty is the setting plus
+  one new mechanic** (Royal Match: 106 areas, cast of three; Eatventure: 60 cities, no story; Cooking Craze/Madness:
+  thousands of levels, cities appended).
+- Hand-writing a story per location does not scale (Lily's Garden: ~30 staff for one "story day" a week).
+- The documented pattern is **storylets**: prerequisite → short scene → effect, keyed on the place, the new thing and
+  the player's progress; picked deterministically.
+- New mechanics land best when a **person brings them** (Kairosoft customers suggest recipes; Royal Match's king owns
+  the new boosters).
+- **No game we found uses a visible "next lot" as a story device.** Our street is something we can own.
+
+### A5. Craft rules
+- Two lines of ≤ 40 characters per bubble (we cap at 72 characters and two sentences), one topic per bubble, mixed
+  case, on a background; about **six** recurring characters with one or two troublemakers.
+- **Never block the joystick.** In-play cards sit at the top and never pause; scenes only at natural stops.
+- Skipping must always be possible, with a **replay** place (our book). Tap to advance; auto-advance only in play.
+- Plan 30–40% text expansion; no puns in instructions; never build sentences from fragments in other languages.
+- Environmental storytelling (signs, props, customer reactions) carries story at zero reading cost.
+- Ads work with jeopardy that really exists in the game (and regulators punish ads that don't).
+
+### A6. Principles we take from it
+1. **Mechanics first, words second.** Every story beat explains something the player can see: why the kitchen comes
+   along, where the new dish comes from, why the next lot is dark.
+2. **Thin spine, small cast, short beats.** Six characters, 2–3 bubbles per beat, never more than ~6 in a scene.
+3. **Three tiers:** handwritten beats (classic 12, region arrivals/farewells), templated storylets (each of the 500 tour
+   restaurants), ambient story (signs, the rival's kiosk next door, headlines).
+4. **Visible progress:** a "lots lit" count, the street itself, a headline per restaurant.
+5. **Always skippable, always replayable, never in the way.**
+
+---
+
+## Part B — Our idea: "Lights On, Bun Street"
+
+### B1. Premise
+**Bun Street** is a legendary food street that runs once around the whole world. For a hundred years every lot had a
+cook, every cook had a signature dish, and the street's lights never went out.
+
+Then **GrayBox** — a company of identical gray vending kiosks — bought the street lot by lot. *"Why cook when a box can
+dispense?"* The cooks were priced out and scattered; their machines were boxed up in GrayBox warehouses. The street
+went gray and dark.
+
+**Patty**, a young corgi who grew up eating on Bun Street and now refills GrayBox kiosks on the night shift, meets
+**Hazel**, the old bear who opened lot one with a little burger wagon. Hazel hands Patty the wagon's keys:
+
+> Light one lot, and the street starts to remember.
+
+### B2. The story *is* the mechanics
+| What the player sees | Why, in the story |
 |---|---|
-| Nothing built, can afford the grill | Stand on the glowing pad. That's where your grill goes! |
-| Nothing built, can't afford it | Grab some cash first, then build. |
-| Carrying dirty trays | Dirty trays go in the bin. Every time. |
-| Carrying food | Food goes on the counter. Hot and fast! |
-| Guest waiting, food ready, nobody at the register | Hop behind the register. Your guest is waiting! |
-| Cash piling up | Your cash is on the counter. Scoop it up! |
-| Next build affordable | You can afford the next build. Go on, kid! |
-| Dirty tables | Clean tables, happy guests. |
-| Food waiting on a station | Food's ready. Grab it off the grill! |
-| 6+ builds | Serve fast for a COMBO. Bigger tips! |
-| 4+ builds | What you build stays forever. Keep going! |
-| Otherwise | Patience. The grill is sizzling. |
-
-## 7. Finale and the late game
-### Finale: *Grand Opening* (Candy Kingdom fully built)
-
-- **Hazel:** Patty. Look at this place.
-- **Patty:** Twelve pages, Hazel. Every one stamped.
-- **Hazel:** You did more than fill my book. You built a family.
-- **Fenna:** And a franchise!
-- **Dot:** And a newsletter empire!
-- **Scraps:** And the dishes are done!
-- **Hazel:** One last gift: a golden book. Every page is blank.
-- **Hazel:** Now you write your own. Bun voyage, Chef Patty.
-
-Shown over a dimmed screen with confetti, followed by a "VOYAGE COMPLETE" card.
-
-### Post-game hook: *The Golden Tour*
-
-- **Clementine:** Not so fast, chef. The Golden Guide is watching.
-- **Clementine:** Every restaurant can earn three gold stars. Thirty-six in all.
-- **Patty:** Then the voyage isn't over. Let's go for gold!
-
-**Why the late game exists:** Hazel's book is full, but the golden book is blank. Every finished restaurant offers
-three **gold stars**, each earned within one visit (serve N guests, a restaurant-specific challenge such as VIPs,
-drive-thru cars, troubles or a flawless rush, and a one-visit revenue target). Each star pays 10 gems and adds 5 % to
-that restaurant's idle income, forever. 36 stars in all; the last one pays 300 gems and plays the epilogue. Gold stars
-open as soon as a restaurant is finished, so they also give a reason to revisit earlier restaurants mid-game.
-
-### First revisit of a finished restaurant: *Gold Stars*
-
-- **Hazel:** Back at an old page? Try for its three gold stars.
-- **Hazel:** Each star pays gems and boosts this place's idle income.
-
-### Epilogue: *Every Page Gold* (all 36 gold stars)
-
-- **Clementine:** Thirty-six gold stars? That has never happened, ever.
-- **Hazel:** Proud of you, kid. Every page is gold.
-- **Patty:** Thanks, Hazel. Now… who's hungry?
-
-### Prologue for older saves: *The Voyage Book* (Home, once)
-
-- **Hazel:** Patty! Got a minute for your old boss?
-- **Hazel:** Forty years I drove the Bun Wagon. Then I gave you the keys.
-- **Hazel:** And my Voyage Book: twelve places I always meant to cook.
-- **Patty:** And I promised to fill every page. One restaurant at a time!
-- **Hazel:** That's the spirit. Send me a postcard from each one.
-
-Shown only to players who had already left the Bun Wagon before the story existed.
-
-## 8. Writing rules (enforced by `StoryTest`)
-- One or two short sentences per bubble, at most 72 characters; at most 8 bubbles per beat.
-- Every restaurant: exactly one arrival, one or two mid-build beats on different cues, and a completion beat (the last
-  restaurant has the finale instead). Each cue used must be able to happen there (the expert bot must see it).
-- Beat ids are saved: never rename or remove one. Add new beats with new ids.
-- Characters keep their voice: Hazel never rambles, Fenna never says "please", Dot always wants "the usual".
-- Originality: write new lines; never borrow names, catchphrases or plot beats from other games, films or brands.
-
-## 9. The World Tour (round 5): the golden book
-
-After Candy Kingdom's grand opening, Hazel's blank golden book becomes the **World Tour**:
-- 25 regions × 20 restaurants, played after the classic twelve (`docs/WORLD_TOUR_DESIGN.md`);
-- each region has a **host** from the cast who carries its scenes;
-- three beats per region:
-  - an **arrival** cut-scene at its first restaurant;
-  - a **halfway** card at its 10th;
-  - a **farewell** cut-scene when its flagship's NEXT REGION pad is bought.
-
-The last region ends with the tour finale instead. The lines live in `game/TourStory.kt`, and this section is generated from it.
-
-### Opening: *The World Tour* (first tour restaurant, cut-scene)
-
-- **Hazel:** That golden book won't fill itself, kid.
-- **Fenna:** I drew you a map. Twenty-five regions, all hungry.
-- **Dot:** I already bought the tickets. Window seats!
-- **Scraps:** I'll carry the bags. I won't open them, promise.
-- **Patty:** Then let's go. The World Tour starts now!
-
-### 1. Maple Harbor (host: Dot)
-
-**Arrival**
-
-- **Dot:** Maple Harbor, where my grandpa fished! Smell that salt?
-- **Patty:** I smell fries. Same thing, right?
-- **Dot:** Close enough. The fog rolls in at noon, so cook fast!
-
-**Halfway** (stop 10)
-
-- **Dot:** Half the harbor eats here now. The gulls want in too.
-- **Patty:** No gulls behind the counter!
-
-**Farewell** (NEXT REGION bought)
-
-- **Dot:** The harbor is yours, chef. Grandpa would be proud.
-- **Hazel:** Postcard received! Next stop, Blossom Valley.
-- **Patty:** Blossoms, here we come!
-
-### 2. Blossom Valley (host: Hazel)
-
-**Arrival**
-
-- **Hazel:** I came here every spring with the wagon. Look at it now.
-- **Patty:** Pink trees everywhere! Even the buns look happy.
-- **Hazel:** Petals land in the fryer if you're slow. Stay quick.
-
-**Halfway** (stop 10)
-
-- **Hazel:** Half a valley of grills. The bees are jealous.
-- **Patty:** We'll save them a bun.
-
-**Farewell** (NEXT REGION bought)
-
-- **Hazel:** You turned my favourite valley into a feast, Patty.
-- **Fenna:** Next region is mine: the savanna. Bring sunglasses.
-- **Patty:** Sunglasses packed!
-
-### 3. Sunbaked Savanna (host: Fenna)
-
-**Arrival**
-
-- **Fenna:** My old kiosk route. The sun here almost cooks for you.
-- **Patty:** Then why did your robots melt?
-- **Fenna:** We don't talk about the robots. Open that drive-thru!
-
-**Halfway** (stop 10)
-
-- **Fenna:** Ten stops in. The jeeps line up for your window.
-- **Patty:** Keep that window stocked, partner!
-
-**Farewell** (NEXT REGION bought)
-
-- **Fenna:** Okay. The savanna loves you more than it loved me.
-- **Hazel:** Hot postcard! Next is Polar Outpost, so pack big mittens.
-- **Patty:** From sunburn to snowballs!
-
-### 4. Polar Outpost (host: Scraps)
-
-**Arrival**
-
-- **Scraps:** I stowed away on a supply plane once. Long story.
-- **Patty:** Scraps, it's freezing! Who eats burgers here?
-- **Scraps:** Scientists eat EVERYTHING. Keep the grills hot.
-
-**Halfway** (stop 10)
-
-- **Scraps:** The aurora is out! Even the penguins stopped to look.
-- **Patty:** Penguins want shakes. Go, go!
-
-**Farewell** (NEXT REGION bought)
-
-- **Scraps:** The station chief gave me a medal. For dishes!
-- **Hazel:** Proud of you, Scraps. Next page: a river in the rain.
-- **Patty:** Riverboat Delta, bring boots!
-
-### 5. Riverboat Delta (host: Dot)
-
-**Arrival**
-
-- **Dot:** We came by riverboat! I only fell in twice.
-- **Patty:** Rain on the roof, steam on the grill. Cozy!
-- **Dot:** River folk love veggie burgers. Lead with those!
-
-**Halfway** (stop 10)
-
-- **Dot:** My newsletter just hit ten thousand readers!
-- **Patty:** Ten thousand? Dot, that's a whole town!
-
-**Farewell** (NEXT REGION bought)
-
-- **Dot:** The whole river waved goodbye. With napkins!
-- **Clementine:** Next is Castle Hill. I review there, personally.
-- **Patty:** No pressure, then.
-
-### 6. Castle Hill (host: Clementine)
-
-**Arrival**
-
-- **Clementine:** Castle Hill. The market here is older than the castle.
-- **Patty:** Banners, towers and cobbles. Fancy!
-- **Clementine:** Fancy eaters too. Every order must be perfect.
-
-**Halfway** (stop 10)
-
-- **Clementine:** Halfway, and not one cold fry. I am… impressed.
-- **Patty:** Did Clementine just smile?
-
-**Farewell** (NEXT REGION bought)
-
-- **Clementine:** Five stars, castle-wide. Don't let it go to your toque.
-- **Fenna:** Next stop, Frontier Gulch. Dust and cactus, my kind of place.
-- **Patty:** Saddle up!
-
-### 7. Frontier Gulch (host: Fenna)
-
-**Arrival**
-
-- **Fenna:** In the gulch, the fastest window wins. Ready?
-- **Patty:** Faster than nine seconds?
-- **Fenna:** Ha! Faster than my robots, anyway.
-
-**Halfway** (stop 10)
-
-- **Fenna:** Ten saloons sold out. The horses want fries.
-- **Patty:** Horses can't have fries, Fenna.
-
-**Farewell** (NEXT REGION bought)
-
-- **Fenna:** The sheriff made you a deputy. Of lunch.
-- **Hazel:** Next is Coconut Cove. Sun hats on, kids.
-- **Patty:** Hammocks, here I come!
-
-### 8. Coconut Cove (host: Dot)
-
-**Arrival**
-
-- **Dot:** Coconut Cove! I wrote my first review on this beach.
-- **Patty:** Turquoise water and a grill in the sand. Perfect.
-- **Dot:** Island time is slow, but the guests aren't. Hop to it!
-
-**Halfway** (stop 10)
-
-- **Dot:** Someone found a treasure chest. It's full of ketchup!
-- **Patty:** Best treasure ever.
-
-**Farewell** (NEXT REGION bought)
-
-- **Dot:** The cove threw us a goodbye bonfire!
-- **Hazel:** Next, my old friends in Alpine Meadow. Say hi to the cows.
-- **Patty:** Moo-ving on!
-
-### 9. Alpine Meadow (host: Hazel)
-
-**Arrival**
-
-- **Hazel:** Fresh milk, fresh cheese, fresh air. Cook like it matters.
-- **Patty:** Cheeseburgers in the mountains. Dream come true!
-- **Hazel:** Mind the cowbells. They mean a crowd is coming.
-
-**Halfway** (stop 10)
-
-- **Hazel:** Half the valley's cheese goes on your burgers now.
-- **Patty:** And the other half on my nose.
-
-**Farewell** (NEXT REGION bought)
-
-- **Hazel:** The meadow will miss you. So will the goats.
-- **Scraps:** Next is Pixel Arcade. I know all the high scores.
-- **Patty:** Of course you do.
-
-### 10. Pixel Arcade (host: Scraps)
-
-**Arrival**
-
-- **Scraps:** Welcome to Pixel Arcade! Every burger is a bonus round.
-- **Patty:** Neon, beeps and burgers. Let's play!
-- **Scraps:** Combos score big here. Don't break the chain!
-
-**Halfway** (stop 10)
-
-- **Scraps:** New high score, chef. Ten arcades fed!
-- **Patty:** Can I put my initials in?
-
-**Farewell** (NEXT REGION bought)
-
-- **Scraps:** Game over? Nope, next level: Moonlit Hollow.
-- **Dot:** Is it spooky? I'm not scared… a little scared.
-- **Patty:** I'll bring a night light!
-
-### 11. Moonlit Hollow (host: Scraps)
-
-**Arrival**
-
-- **Scraps:** Moonlit Hollow! Raccoons love it, and so do friendly ghosts.
-- **Patty:** Pumpkins and lanterns everywhere. It's kind of cozy.
-- **Scraps:** Night owls tip well. Keep the combo glowing.
-
-**Halfway** (stop 10)
-
-- **Scraps:** An owl ordered twelve fries. I think it's a party.
-- **Patty:** Twelve fries for one owl, coming up!
-
-**Farewell** (NEXT REGION bought)
-
-- **Scraps:** The hollow says thanks. In whispers.
-- **Dot:** Next is Funfair Pier! Rides, games, cotton candy!
-- **Patty:** I call the ferris wheel!
-
-### 12. Funfair Pier (host: Dot)
-
-**Arrival**
-
-- **Dot:** Funfair Pier! I've been on every ride, twice.
-- **Patty:** Burgers by a carousel? We can do that.
-- **Dot:** VIP ticket holders tip big. Watch for the sparkles!
-
-**Halfway** (stop 10)
-
-- **Dot:** Ten stands open! The ticket booth ran out of tickets.
-- **Patty:** Then everyone gets a burger instead!
-
-**Farewell** (NEXT REGION bought)
-
-- **Dot:** Best funfair ever. I won you a giant bun plush.
-- **Clementine:** Next, Sandstone Ruins. History, sand and a very old oven.
-- **Patty:** Ancient burgers?
-
-### 13. Sandstone Ruins (host: Clementine)
-
-**Arrival**
-
-- **Clementine:** These ruins had a bakery once. Three thousand years ago.
-- **Patty:** Then we're reopening it. With fries.
-- **Clementine:** Explorers are picky eaters. Keep every order exact.
-
-**Halfway** (stop 10)
-
-- **Clementine:** I found a carving of a burger. Very old taste.
-- **Patty:** History repeats itself!
-
-**Farewell** (NEXT REGION bought)
-
-- **Clementine:** You fed an ancient city. My notes say 'acceptable'.
-- **Fenna:** Next is Skyreach Isles, the floating islands. Hold your hat!
-- **Patty:** And my patties!
-
-### 14. Skyreach Isles (host: Fenna)
-
-**Arrival**
-
-- **Fenna:** Up here the wind does the delivery. Nice, right?
-- **Patty:** Floating islands! Don't look down, don't look down.
-- **Fenna:** Air's light on the high isles. Stack higher!
-
-**Halfway** (stop 10)
-
-- **Fenna:** Ten islands fed. The windmills spin for your grills now.
-- **Patty:** Wind-powered burgers. The future!
-
-**Farewell** (NEXT REGION bought)
-
-- **Fenna:** We're holding a balloon parade. In your honour.
-- **Scraps:** Next stop: Crystal Caverns. Shiny things, just for looking!
-- **Patty:** Only looking, Scraps.
-
-### 15. Crystal Caverns (host: Scraps)
-
-**Arrival**
-
-- **Scraps:** Crystal Caverns! I promise I'm only looking.
-- **Patty:** It glows down here! The grill looks like a disco.
-- **Scraps:** Miners are hungry. Cook fast, they work hard.
-
-**Halfway** (stop 10)
-
-- **Scraps:** Found a crystal shaped like a fry. Can I keep it?
-- **Patty:** Ask the miners first, Scraps.
-
-**Farewell** (NEXT REGION bought)
-
-- **Scraps:** The miners gave me the crystal. Legally!
-- **Hazel:** Next is Orchard Farm, my cousin's place. Be nice.
-- **Patty:** Always nice!
-
-### 16. Orchard Farm (host: Hazel)
-
-**Arrival**
-
-- **Hazel:** My cousin grows the best apples in the land.
-- **Patty:** Barns, hay and a tractor drive-thru?
-- **Hazel:** Farmers start early. Patience, and big portions.
-
-**Halfway** (stop 10)
-
-- **Hazel:** Ten farms fed. My cousin wants the recipe.
-- **Patty:** The secret is love. And pickles.
-
-**Farewell** (NEXT REGION bought)
-
-- **Hazel:** The farm sent you a crate of apples. And a goat.
-- **Fenna:** Next is Lunar Colony. Real space this time, partner.
-- **Patty:** I'll strap down the ketchup.
-
-### 17. Lunar Colony (host: Fenna)
-
-**Arrival**
-
-- **Fenna:** Lunar Colony. Moon dust, domes and very hungry pilots.
-- **Patty:** Low gravity! My stack is floating again!
-- **Fenna:** Carry more, walk less. Physics is on your side.
-
-**Halfway** (stop 10)
-
-- **Fenna:** Ten domes running. Earth is watching through telescopes.
-- **Patty:** Wave at Earth, everybody!
-
-**Farewell** (NEXT REGION bought)
-
-- **Fenna:** Moon done. Never thought I'd say that.
-- **Dot:** Next is Lantern Lagoon. A floating night market!
-- **Patty:** Lanterns on the water. Beautiful.
-
-### 18. Lantern Lagoon (host: Dot)
-
-**Arrival**
-
-- **Dot:** Lantern Lagoon! The market floats, so mind your balance.
-- **Patty:** Boats, lanterns and burgers. Magic!
-- **Dot:** VIPs paddle in at dusk. Serve them first!
-
-**Halfway** (stop 10)
-
-- **Dot:** Ten rafts of hungry guests! My readers want photos.
-- **Patty:** Make sure you get my good side.
-
-**Farewell** (NEXT REGION bought)
-
-- **Dot:** The lagoon lit a lantern with your name on it.
-- **Hazel:** Next is Amber Woods. Autumn, my favourite season.
-- **Patty:** Crunchy leaves, here I come!
-
-### 19. Amber Woods (host: Hazel)
-
-**Arrival**
-
-- **Hazel:** I wrote my first recipe under these very trees.
-- **Patty:** Golden leaves everywhere. It smells like toast!
-- **Hazel:** Hikers come in cold. Warm them up, fast.
-
-**Halfway** (stop 10)
-
-- **Hazel:** Ten cabins of happy hikers. The squirrels are jealous.
-- **Patty:** Squirrels get the crumbs!
-
-**Farewell** (NEXT REGION bought)
-
-- **Hazel:** The woods will remember your grill, kid.
-- **Fenna:** Next is Gearworks City. Machines, my people!
-- **Patty:** No robots in my kitchen, Fenna.
-
-### 20. Gearworks City (host: Fenna)
-
-**Arrival**
-
-- **Fenna:** Gearworks City. Everything ticks, whistles or steams.
-- **Patty:** Can the machines flip burgers?
-- **Fenna:** No, I checked. Your helpers run faster here, though.
-
-**Halfway** (stop 10)
-
-- **Fenna:** Ten workshops fed. The clocktower chimes for lunch now.
-- **Patty:** Lunchtime, every hour!
-
-**Farewell** (NEXT REGION bought)
-
-- **Fenna:** The city made you a brass spatula. It's heavy.
-- **Scraps:** Next is Mushroom Glade. Glowing caps, not for eating.
-- **Patty:** Noted, Scraps.
-
-### 21. Mushroom Glade (host: Scraps)
-
-**Arrival**
-
-- **Scraps:** Mushroom Glade! My cousins live here, so be polite.
-- **Patty:** Glowing mushrooms and fireflies. It's like a dream.
-- **Scraps:** Pets love it here. Bring yours, they help even more.
-
-**Halfway** (stop 10)
-
-- **Scraps:** My cousins finally said hello. With a fry in each paw.
-- **Patty:** Family dinner!
-
-**Farewell** (NEXT REGION bought)
-
-- **Scraps:** The glade threw a firefly parade for us.
-- **Clementine:** Next is Bamboo Springs. Hot springs and quiet, finally.
-- **Patty:** Relaxing. And cooking.
-
-### 22. Bamboo Springs (host: Clementine)
-
-**Arrival**
-
-- **Clementine:** Bamboo Springs. I come here to rest my taste buds.
-- **Patty:** Steam, stone lanterns and bamboo. So calm.
-- **Clementine:** Guests here are patient. Don't test it.
-
-**Halfway** (stop 10)
-
-- **Clementine:** Ten springs. My taste buds feel rested and happy.
-- **Patty:** Was that a compliment?
-
-**Farewell** (NEXT REGION bought)
-
-- **Clementine:** Serene, swift and tasty. A rare combination.
-- **Hazel:** Next is Frostfest Village. Festival time, kids!
-- **Patty:** Snow and celebrations!
-
-### 23. Frostfest Village (host: Hazel)
-
-**Arrival**
-
-- **Hazel:** Frostfest! The whole village decorates for a week.
-- **Patty:** Lights, gifts and snowflakes. Best season ever!
-- **Hazel:** Festival crowds love combos. Keep them coming.
-
-**Halfway** (stop 10)
-
-- **Hazel:** Ten stalls glowing. Someone built a snow-Patty!
-- **Patty:** It has my ears!
-
-**Farewell** (NEXT REGION bought)
-
-- **Hazel:** The village gave you the festival key. Keep it safe.
-- **Dot:** Next is Fossil Valley. Big friendly dinosaurs!
-- **Patty:** Big appetites, too.
-
-### 24. Fossil Valley (host: Dot)
-
-**Arrival**
-
-- **Dot:** Fossil Valley! Old bones, hungry guests.
-- **Patty:** Ferns, footprints and a volcano. Wild!
-- **Dot:** Grills cook fast on the warm ground. Use it!
-
-**Halfway** (stop 10)
-
-- **Dot:** Ten dig sites fed! The scientists want seconds.
-- **Patty:** Seconds are on the house.
-
-**Farewell** (NEXT REGION bought)
-
-- **Dot:** One last region, chef. The Golden Capital!
-- **Hazel:** I'll be there. We all will.
-- **Patty:** The final page. Let's make it gold.
-
-### 25. Golden Capital (host: Hazel)
-
-**Arrival**
-
-- **Patty:** The Golden Capital. Every street shines!
-- **Fenna:** I booked the best corner. Fast Lane is now Patty's Partner.
-- **Clementine:** I'll be reviewing every single burger.
-- **Scraps:** I polished the statues. Only polished!
-
-**Halfway** (stop 10)
-
-- **Dot:** Ten golden kitchens! My newsletter has a million readers!
-- **Patty:** A million? Dot!
-
-*No farewell: the tour finale plays instead.*
-
-### Tour finale: *The Last Postcard* (the last restaurant fully built)
-
-- **Hazel:** Patty. Five hundred and twelve restaurants.
-- **Patty:** And one little wagon that started it all.
-- **Fenna:** Best partner I ever had.
-- **Dot:** Best burgers I ever ate.
-- **Scraps:** Best dishes I ever washed!
-- **Clementine:** Best… fine, the best. Don't tell anyone.
-- **Hazel:** The map has more edges than you think, kid.
-- **Patty:** Then we keep cooking. Bun voyage!
-
-The finale leaves a hook for future regions ("The map has more edges than you think"); new regions are appended after Golden Capital.
+| A new restaurant every few minutes | Every restaurant is a **lot won back** from GrayBox |
+| The next lot next door is dark, with a gray kiosk | It is still **GrayBox's**: their kiosk hums there until you buy NEW RESTAURANT. The camera stays on your restaurant, so when the NEW RESTAURANT pad appears it glides over to the kiosk ("GrayBox holds the next lot!") and back (`GameLoop`, `Street.nextKiosk`) |
+| NEW RESTAURANT → the camera pans, the building rises | **Lights on!** The kiosk is unplugged and your restaurant lights the lot |
+| The old machines are already built in the new restaurant | **Your crew carries the kitchen** down the street |
+| One new dish and machine per restaurant | **Dot's delivery**: a boxed machine and its recipe rescued from a GrayBox warehouse come home |
+| Raccoon troubles | **Scraps**, GrayBox's "repo raccoon", repossesses your food |
+| Critic visits, gold stars | **The Golden Guide** decides whether Bun Street earns its old stars back |
+| 500 more restaurants | Bun Street **goes around the world**: 25 districts, 500 dark lots |
+
+### B3. Cast (six, one voice each)
+| Character | Who | Voice | Arc |
+|---|---|---|---|
+| **Chef Patty** (corgi) | The player | Upbeat, brave, short sentences | Kiosk refiller → the cook who lit the world |
+| **Hazel** (bear) | Opened lot one; mentor | Warm, gruff, calls Patty "kid", never more than two sentences | Watches the street come back; reveals it goes around the world |
+| **Dot** (duck) | Courier and reporter of the *Street Post* | Breathless headlines, "Special delivery!" | Brings every new dish; her paper grows with the lights |
+| **Fenna** (fox) | GrayBox regional manager; owns the kiosk next door | Smug, numbers, calls Patty "sweetie" | Loses customers lot after lot, fights a fire at your side, quits GrayBox and opens the World Tour with its map |
+| **Scraps** (raccoon) | GrayBox's repo raccoon | Cheeky, then sheepish | Repossesses food, is never paid, joins the crew as dishwasher in orbit |
+| **Clementine** (cat) | Critic of the *Golden Guide* | Dry one-liners in stars | Her visits mark milestones; after the finale she reopens the gold stars |
+
+### B4. The classic voyage (12 lots)
+Lot one teaches; Fenna appears at its end as the owner of the dark lot next door. Lots 2–6: GrayBox loses the beach,
+the diner, the lodge, the rooftop and a desert drive-thru race; Scraps starts repossessing. Lots 7–10: Fenna eats at
+your tables, fights a volcano fire beside you and stops defending GrayBox; Scraps quits in orbit. Lot 11: Fenna quits.
+Lot 12, Candy Kingdom: GrayBox's last lot; the grand opening lights the whole street, and Hazel reveals that Bun Street
+goes all the way around the world.
+
+### B5. The World Tour (500 lots, 25 districts)
+Fenna brings GrayBox's map of every gray lot on Earth. Each **district** (region) has a host from the cast and **three
+lost local recipes** (its specialties in `game/Menus.kt`).
+- **Handwritten:** the tour opening; per district an arrival scene (3 bubbles), a halfway card (2) and a farewell (2–3);
+  the tour finale.
+- **Templated storylets:** in every tour restaurant, when its new machine is built, Dot delivers it and the cook answers
+  (2 bubbles, picked by the restaurant's id from a pool, so the same restaurant always says the same thing).
+- **Ambient:** the dark next lot with its GrayBox kiosk, the "lots lit" count, a *Street Post* headline on every
+  completion card.
+
+### B6. Late game
+The *Golden Guide*: three gold stars per classic lot (36), unchanged rules; Clementine introduces them after the finale.
+
+---
+
+## Part C — Delivery rules
+| Moment | Form | Length | Blocks play? |
+|---|---|---|---|
+| First visit of a classic lot | Compact card at the top (after the first frame and the welcome banner) | 2–3 bubbles | No |
+| Milestone (first table, hire, drive-thru, rush, critic, raccoon, fire, VIP, combo, half built) | Compact card | 2 bubbles | No |
+| The new machine is built | Compact card: Dot's delivery | 2 bubbles | No |
+| Lot complete (NEW RESTAURANT) | Scene after the street pan, then the completion card with a headline | 3 bubbles | Natural stop |
+| District arrival (tour), grand finale, tour finale | Scene | 3–8 bubbles | Natural stop |
+
+- Scenes always have a **SKIP** button; everything seen is replayable in the book.
+- Tutorial tips stay in Hazel's voice in the HUD tip box, beside the arrows, and disappear by doing the action.
+- Nothing is told before the restaurant is on screen.
+- Lines: ≤ 72 characters, ≤ 2 sentences, mixed case, no puns in instructions (`StoryTest`).
+
+---
+
+## Part D — The script
+
+`H` Hazel · `P` Patty · `D` Dot · `F` Fenna · `S` Scraps · `C` Clementine.
+Beat ids (saved; never renamed) in brackets. `newdish` beats fire when the restaurant's new machine is built.
+
+### Prologue (Home; saves that never saw lot one) [prologue]
+- H: Patty? It's Hazel, from lot one on Bun Street.
+- H: GrayBox boxed up every lot. The street went gray.
+- P: Their kiosks don't even say thank you.
+- H: Light one lot, and the street starts to remember.
+- P: Then I'll light them all. Lights on, Bun Street!
+
+### 1 · Bun Wagon (the tutorial)
+- [s0_arrive] Lot One — H: This wagon opened Bun Street. Now it's yours, Patty. · P: Me? I refill GrayBox kiosks! · H: Not anymore, kid. Stand on the glowing pad to build a grill.
+- [s0_table] Front Page — D: A real cook on Bun Street? I'm Dot, from the Street Post! · D: You're tomorrow's front page. Extra pickles, please!
+- [s0_hire] A Crew of Two — H: A cashier! A crew is how a street wakes up. · P: And where I go next, the crew comes too.
+- [s0_done] Lights On — H: Look, kid. Lot one is glowing again. · F: Cute. The lot next door is my GrayBox kiosk. · P: Not for long. Crew, grab the grill!
+
+### 2 · Seaside Shack (new: Soda)
+- [s1_arrive] The Kiosk Next Door — F: Welcome to the beach, sweetie. I'm Fenna, GrayBox. · F: My kiosks sell nine hundred sodas a day. · P: Do they ever say thank you?
+- [s1_newdish] Special Delivery — D: Special delivery! The old soda fountain came home. · P: Fizzy drinks are back on Bun Street!
+- [s1_critic] The Golden Guide — C: Clementine, Golden Guide. This street once had gold stars. · C: Earn them back one plate at a time, corgi.
+- [s1_half] Front Page — D: Street Post exclusive: two lots lit on Bun Street! · P: Two down. A lot more to go.
+- [s1_done] Lights On, Lot Two — F: My kiosk sold zero sodas today. Zero! · H: Two lots lit, kid. The street remembers. · P: Crew! Pack the grill, the fryer and the fountain!
+
+### 3 · Retro Diner (new: Cheese Burger)
+- [s2_arrive] Diner Days — H: This diner had a jukebox and a cheeseburger queen. · P: Then let's bring both back!
+- [s2_newdish] The Cheese Queen — D: A crate from the cheeseburger queen herself! · P: Cheeseburgers on the menu. Melt, my friends!
+- [s2_drive] Window Seat — F: A drive-thru? That's GrayBox territory. · P: Cars like a smile too, Fenna.
+- [s2_fire] Grease Fire — P: Grease fire! Stand by the grill to put it out! · H: Calm hands, kid. Every cook burns a few.
+- [s2_done] Three Lots — C: The jukebox plays and so does the menu. One star. · D: Headline: THREE LOTS LIT! · P: Next lot is up the mountain!
+
+### 4 · Mountain Lodge (new: Double Stack)
+- [s3_arrive] Snow Lot — H: Lodge folk ski all day and eat like bears. · P: Then double stacks, double fast!
+- [s3_newdish] Two Patties High — D: Special delivery, two patties high: the Double Stack! · P: Biggest burger on Bun Street. Grill it!
+- [s3_raccoon] The Repo Raccoon — S: GrayBox repo service! These fries are repossessed. · P: Hey, put those back! Chase him, crew!
+- [s3_half] Cold Kiosk — F: My lodge kiosk froze solid. Robots hate snow. · P: Come in and warm up. Cocoa's on us.
+- [s3_done] Four Lots — F: Fine. Your lodge is… cozy. · H: Four lots lit. GrayBox is getting nervous. · P: Next lot is a rooftop. Up we go!
+
+### 5 · City Rooftop (new: Milkshake)
+- [s4_arrive] Above the City — D: A rooftop lot with city lights! My readers love a view. · P: And a cold shake at sunset.
+- [s4_newdish] Dizzy Delivery — D: Delivery for the rooftop: one shake blender, a bit dizzy. · P: Shakes for everyone! Blend, blend, blend!
+- [s4_vip] Somebody Important — C: A VIP is waiting. Serve them first and fast. · P: Red-carpet service, coming up!
+- [s4_rush] Rush Hour — H: Rush hour! The whole city is hungry. · P: Crew, hustle! No guest leaves sad!
+- [s4_done] Five Lots — C: Rooftop review: four stars. The fifth is for the shake. · D: STREET POST: FIVE LOTS LIT, GRAYBOX WORRIED! · P: Next stop, the desert!
+
+### 6 · Desert Drive-In (new: Veggie Burger)
+- [s5_arrive] The Race — F: Desert drive-thru race. My robots versus your crew. · P: Deal. Loser washes the trays.
+- [s5_newdish] Garden Crate — D: A garden crate! Somebody's grandma grew these veggie patties. · P: Veggie burgers for the cactus crowd!
+- [s5_drive] Hot Window — F: My robots overheated. All of them, at once. · P: Keep that window stocked, crew!
+- [s5_half] Payday — S: Psst. GrayBox didn't pay me this month. · P: We pay in burgers, Scraps. Hot ones.
+- [s5_done] Six Lots — F: I lost the race, so I'll wash the trays. Don't tell my boss. · H: Six lots lit. Halfway home, kid. · P: Next lot: neon lights!
+
+### 7 · Tokyo Neon Alley (new: Bubble Tea)
+- [s6_arrive] Neon Night — D: Neon Alley! Half the signs here are GrayBox, for now. · P: We'll glow brighter than any sign.
+- [s6_newdish] Pearls Go Last — D: Special delivery! A tea bar, with a note: pearls go in last. · P: Bubble tea is back! Shake, pour, serve!
+- [s6_combo] Combo — C: A combo! Fast service tastes better. · P: Keep the streak going, crew!
+- [s6_raccoon] Borrowing — S: Not stealing! Just borrowing, for my boss. · P: Your boss can buy a burger like everyone else!
+- [s6_done] Seven Lots — C: Neon Alley glows again. Gold stars await the patient. · F: My alley kiosk sold three sodas. You sold three hundred. · P: Next lot: into the jungle!
+
+### 8 · Jungle Treehouse (new: Fruit Smoothie)
+- [s7_arrive] Treehouse — H: A treehouse lot! The monkeys miss their fruit stand. · P: Then fruit it is. And burgers, obviously.
+- [s7_newdish] Juicy Crate — D: A crate of oranges and a juice press. Smoothies! · P: Fresh smoothies, straight from the jungle!
+- [s7_half] Lunch Break — F: GrayBox sent me to close you down. I came for lunch. · P: Table for one? The smoothie's on the house.
+- [s7_rush] Jungle Rush — H: The whole jungle is here. Rush hour, kid! · P: Vines up, grills hot. Go!
+- [s7_done] Eight Lots — D: Eight lots lit! The Street Post has four hundred readers. · F: Eight. GrayBox counts every one of them. · P: Next: the volcano. Bring oven mitts!
+
+### 9 · Volcano Grill (new: Lava Nuggets)
+- [s8_arrive] Hot Lot — S: This lot is hot. Like, actually on fire hot. · P: Perfect grilling weather!
+- [s8_newdish] Lava Trim — D: Special delivery! A nugget fryer with lava trim, careful! · P: Lava Nuggets! Crispy outside, spicy inside!
+- [s8_fire] Fire Next Door — F: Fire! My kiosk next door is melting! · P: Grab an extinguisher, Fenna. You're crew today!
+- [s8_half] First Fire — F: That's the first fire I ever put out. It felt good. · H: Welcome to cooking, fox.
+- [s8_done] Nine Lots — F: I told GrayBox their kiosks melt. They laughed. · H: Nine lots lit. Three to go, kid. · P: Next stop: outer space!
+
+### 10 · Space Station Diner (new: Astro Cone)
+- [s9_arrive] Orbit — D: A diner in orbit! That delivery took three rockets. · P: Low gravity, high stacks!
+- [s9_newdish] Mind the Swirl — D: Special delivery! A soft-serve machine, mind the swirl. · P: Astro Cones! The coolest dessert in orbit!
+- [s9_hire] Hiring — S: Do you hire raccoons? I can wash, and float. · P: Welcome aboard, Scraps!
+- [s9_rush] Zero-G Rush — C: Rush hour in orbit. Every second counts. · P: Faster than light, crew!
+- [s9_done] Ten Lots — S: I quit GrayBox. Dishwashing pays in burgers. · D: TEN LOTS LIT! Even the moon reads the Street Post. · P: Next: under the sea!
+
+### 11 · Underwater Dome (new: Reef Fish Burger)
+- [s10_arrive] The Dome — H: A dome under the sea. Bun Street goes everywhere. · P: Bubbles, coral and burgers!
+- [s10_newdish] Slightly Wet — D: Special delivery, slightly wet: a fish fryer! · P: Reef Fish Burgers! Crispy and golden!
+- [s10_raccoon] The Cousin — S: That's not me, that's my cousin! Sorry! · P: Then tell him burgers are for sharing!
+- [s10_half] Decision — F: GrayBox wants me to unplug your dome. · P: Will you? · F: I haven't decided yet.
+- [s10_done] Eleven Lots — F: I decided. I'm done with GrayBox. · H: Eleven lots lit. One left, the sweetest one. · P: Candy Kingdom, here we come!
+
+### 12 · Candy Kingdom (new: Cotton Candy)
+- [s11_arrive] The Last Gray Lot — C: Candy Kingdom. GrayBox's last lot on the street. · P: Then let's light it up for good!
+- [s11_newdish] Last Delivery — D: Last delivery of the voyage: a cotton candy spinner! · P: Fluffy, pink and fresh. Spin it!
+- [s11_hire] New Aprons — F: I brought my old kiosk crew. They want to cook for real. · P: Aprons on, everyone. Welcome!
+- [s11_half] Clean Dishes — S: I washed every dish in Candy Kingdom. Twice. · H: You've come a long way, Scraps.
+- [s11_finale] Lights On, Bun Street — H: Patty. Look down the street. · P: Twelve lots, Hazel. Every light is on. · D: Front page: BUN STREET IS BACK! · F: GrayBox sold me their last kiosk. It's a grill now. · S: And the dishes are done! · H: One more thing, kid. Bun Street goes all the way around the world. · P: Then the lights go on all the way around!
+- [golden_tour] The Golden Guide — C: The Golden Guide is back too. Three gold stars per lot. · C: Thirty-six in all, chef. Shine every one. · P: Lights on, and gold on top!
+- [golden_book] Every Lot Golden — C: Thirty-six gold stars. Bun Street shines again. · H: Proud of you, kid. Every lot is golden. · P: Thanks, Hazel. Now… who's hungry?
+- [gold_intro] Gold Stars — C: Back at an old lot? It can still earn three gold stars. · C: Each star pays gems and boosts this lot's idle income.
+
+### World Tour
+- [tour_open] The World Tour — F: I brought GrayBox's map. Every gray lot on Earth. · C: Twenty-five districts. Five hundred dark lots. · D: I packed the Street Post. Extra ink! · S: I packed snacks. Mostly for me. · P: Then Bun Street goes around the world. Lights on!
+- Per district [t_<region>_arrive / _mid / _done]: the host welcomes the crew and names what GrayBox boxed up there; the
+  halfway card counts lots; the farewell lights the district and teases the next. Lines in `game/TourStory.kt`.
+- Per restaurant [t_<store id>_new], templated when the new machine is built:
+  - Dot (one of): "Special delivery! A {machine}, rescued from a warehouse." · "Mail call! The old {machine} found its way home." · "Front page news: {dish} is back in town!" · "A crate just arrived. It says {dish} on every side!" · "Fresh from a GrayBox warehouse: one {machine}, unboxed!" · "Knock knock! {dish} delivery for the chef."
+  - Patty (one of): "{dish} on the menu! Let's cook!" · "Unboxed and plugged in. {dish}, coming up!" · "New on the menu: {dish}. Line up, everyone!" · "The {machine} works! Who's hungry?"
+- [tour_finale] The Last Lot — H: Five hundred and twelve lots, kid. All the way around. · P: And it started with one little wagon. · F: Not one gray kiosk left. Just grills. · D: Final front page: THE WORLD IS LIT! · S: Best dishes I ever washed! · C: Best street I ever reviewed. Don't quote me. · H: The street keeps going, kid. It always will. · P: Then we keep cooking. Lights on!
+
+---
+
+## Part E — Implementation and save safety
+| Piece | Change |
+|---|---|
+| `game/Story.kt` | New lines for every existing beat (**ids kept**, they are saved); new `s1_newdish` … `s11_newdish`; new `Cue.NEWDISH` (bit 2048): the restaurant's featured new machine is built; `Speaker` roles rewritten |
+| `game/World.kt` | `featuredItem`: the first menu item the previous restaurant did not serve (read-only, set once; the simulation is unchanged) |
+| `game/TourStory.kt` | New opening, finale and 25 district beats; templated `t_<store id>_new` storylets, picked with `Rng` from the store id (deterministic) |
+| `render/WorldView.kt` | The dark next lot shows a GrayBox kiosk with its sign until the lot lights up |
+| `ui/screens/StoryUi.kt` | Scenes get a SKIP button; the book becomes "Bun Street" with a lots-lit count and lot pages |
+| `ui/screens/GameScreen.kt` | The completion card carries a *Street Post* headline |
+| Tests | `StoryTest` (lengths, order, ids unique, every cue reachable by the bot incl. NEWDISH), `GoldStarsTest`, `CarryOverTest` |
+
+Rules (CLAUDE.md 13): beat ids are saved, so none is renamed or removed; old saves keep their seen beats and simply
+read the new lines in the book. `Story.cues()` stays read-only and allocation-free.

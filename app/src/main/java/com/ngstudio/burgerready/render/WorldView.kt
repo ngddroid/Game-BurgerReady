@@ -8,7 +8,7 @@ import com.ngstudio.burgerready.engine.MeshBuilder
 import com.ngstudio.burgerready.engine.Model
 import com.ngstudio.burgerready.engine.ModelCache
 import com.ngstudio.burgerready.engine.Particles
-import com.ngstudio.burgerready.engine.Renderer
+import com.ngstudio.burgerready.engine.DrawSink
 import com.ngstudio.burgerready.engine.SpriteAtlas
 import com.ngstudio.burgerready.engine.TextDraw
 import com.ngstudio.burgerready.game.CState
@@ -59,6 +59,8 @@ class WorldView(
     private var groundLayout: Any? = null
     private var groundStore: Any? = null
     var time = 0f
+    /** Real seconds since the NEW RESTAURANT pad was bought (−1 before); the next lot rises then (GameLoop sets it). */
+    var expandT = -1f
     /** 0 = day, 1 = night (set by the renderer each frame); drives lamp glow pools. */
     var night = 0f
     private val shirtColors = intArrayOf(0xF2542D, 0x1FA6B8, 0x3DDC97, 0xFFC23C, 0xB79CFF, 0xFF8FB1, 0x3D8BFF, 0xFF9A3C, 0x4CC38A, 0xE94B3C, 0x2C3E66, 0x9B2C5C)
@@ -135,8 +137,8 @@ class WorldView(
     }
 
     /** Soft contact shadow under characters when the shadow map is off (LOW quality). */
-    private fun blob(r: Renderer, x: Float, z: Float, size: Float) {
-        if (r.quality.shadows) return
+    private fun blob(r: DrawSink, x: Float, z: Float, size: Float) {
+        if (r.shadowsOn) return
         r.sprite(x, 0.035f, z, size * 1.1f, size * 1.1f, atlas.uv("soft"), 0.16f, 0.10f, 0.14f, 0.5f, mode = 1)
     }
 
@@ -144,9 +146,9 @@ class WorldView(
 
     // ------------------------------------------------------------------------------------------- generic drawing
     fun drawModel(
-        r: Renderer, model: Model?, x: Float, y: Float, z: Float, yaw: Float = 0f, s: Float = 1f,
+        r: DrawSink, model: Model?, x: Float, y: Float, z: Float, yaw: Float = 0f, s: Float = 1f,
         tint: FloatArray? = null, alpha: Float = 1f, flash: Float = 0f, outline: Boolean = false, shadow: Boolean = true,
-        sy: Float = s, emit: Float = 0f,
+        sy: Float = s, emit: Float = 0f, darken: Float = 0f,
     ) {
         if (model == null) return
         M4.trs(root, 0, x, y, z, yaw, s, sy, s)
@@ -155,7 +157,7 @@ class WorldView(
             M4.identity(local, 0)
             local[12] = p.pivotX; local[13] = p.pivotY; local[14] = p.pivotZ
             M4.mul(m, 0, root, 0, local, 0)
-            r.draw(mesh, m, 0, tint?.get(0) ?: 1f, tint?.get(1) ?: 1f, tint?.get(2) ?: 1f, alpha, flash, emit, 0f, shadow && alpha >= 0.99f, outline)
+            r.draw(mesh, m, 0, tint?.get(0) ?: 1f, tint?.get(1) ?: 1f, tint?.get(2) ?: 1f, alpha, flash, emit, darken, shadow && alpha >= 0.99f, outline)
         }
     }
 
@@ -202,7 +204,7 @@ class WorldView(
      * Draws a rigid-part character. Returns the root matrix in [root] so stacks/hats can be attached.
      */
     fun drawCharacter(
-        r: Renderer, model: Model?, x: Float, z: Float, yaw: Float, p: Pose, tint: FloatArray?, scale: Float = 1f,
+        r: DrawSink, model: Model?, x: Float, z: Float, yaw: Float, p: Pose, tint: FloatArray?, scale: Float = 1f,
         y: Float = 0f, flash: Float = 0f, hat: Model? = null, hatTint: FloatArray? = null, outline: Boolean = true,
         hatLift: Float = 0f,
     ) {
@@ -250,7 +252,7 @@ class WorldView(
     /** Draws a stack of items held in front of a character drawn last with [drawCharacter]. */
     private val DEFAULT_HAND = floatArrayOf(0f, 0.55f, 0.26f)
 
-    fun drawHeldStack(r: Renderer, model: Model?, items: List<Item>, sway: Float, scale: Float = 1f, max: Int = Int.MAX_VALUE) {
+    fun drawHeldStack(r: DrawSink, model: Model?, items: List<Item>, sway: Float, scale: Float = 1f, max: Int = Int.MAX_VALUE) {
         if (items.isEmpty()) return
         val hand = model?.anchor("hand") ?: DEFAULT_HAND
         var y = hand[1]
@@ -274,7 +276,7 @@ class WorldView(
     }
 
     // ------------------------------------------------------------------------------------------- the world
-    fun draw(w: World, r: Renderer, cam: Camera, style: VisualStyle, dt: Float, showGuide: Boolean) {
+    fun draw(w: World, r: DrawSink, cam: Camera, style: VisualStyle, dt: Float, showGuide: Boolean) {
         time += dt
         val lay = w.layout
         val st = style.store
@@ -285,6 +287,7 @@ class WorldView(
         val seat = seatC
 
         drawGround(r, w, style)
+        drawNeighbours(r, w, cam)
         // ---- interior floor (two zones: kitchen + dining)
         val floorModel = mdl(st.floor) ?: mdl("floor_wood")
         val kitchenFloor = mdl("floor_tile") ?: floorModel
@@ -402,7 +405,7 @@ class WorldView(
         if (showGuide) drawGuide(r, w)
     }
 
-    private fun drawGround(r: Renderer, w: World, style: VisualStyle) {
+    private fun drawGround(r: DrawSink, w: World, style: VisualStyle) {
         val lay = w.layout
         if (ground == null || groundLayout !== lay || groundStore !== style.store) {
             val b = MeshBuilder()
@@ -411,7 +414,8 @@ class WorldView(
                 "ground_sidewalk" -> 0xB7BDC8; else -> 0x7FC94E
             }
             val grassDark = darken(grass, 0.88f)
-            val x0 = -24f; val x1 = lay.w + 24f; val z0 = -20f; val z1 = lay.d + 24f
+            // wide enough for the neighbouring restaurants on both sides of the street (Street.kt)
+            val x0 = -32f; val x1 = lay.w + 32f; val z0 = -20f; val z1 = lay.d + 24f
             b.quadXZ4(x0, z0, x1, z1, -0.03f, grassDark, grass, grass, grassDark)
             // sidewalk and road along the front
             b.quadXZ(x0, lay.d.toFloat(), x1, lay.d + 2.3f, -0.01f, 0xC4C9D1)
@@ -429,11 +433,119 @@ class WorldView(
             }
             // back path
             b.quadXZ(-1.2f, -1.6f, lay.w + 0.2f, -0.2f, -0.02f, 0xD9C7A8)
-            ground = b.build("ground")
+            ground?.let { r.release(it) }
+            ground = b.build("ground", cpu = models.cpu)
             groundLayout = lay; groundStore = style.store
         }
         M4.identity(m, 0)
         r.draw(ground!!, m, 0, shadow = false)
+    }
+
+    // ------------------------------------------------------------------------------------------- the street
+    private val lotColors = HashMap<String, Array<FloatArray>>()
+    private val lotLabels = HashMap<String, String>()
+    private val nextLabels = HashMap<String, String>()
+    private val openLabels = HashMap<String, String>()
+    private val GHOST = rgbF(0xB9B4AE)
+    private val GRAY_KIOSK = rgbF(0x8C9096)
+    private val SLAB = rgbF(0x9C968F)
+
+    /** Trim, floor and seat colours of a neighbouring store (cached: no allocation per frame). */
+    private fun lotColors(st: StoreDef): Array<FloatArray> = lotColors.getOrPut(st.id) {
+        arrayOf(rgbF(st.trim), rgbF(st.floorTint), rgbF(st.trim))
+    }
+
+    /**
+     * The previous restaurant (finished, on the left) and the next lot (on the right): under construction until the
+     * NEW RESTAURANT pad is bought, then it rises (expandT) and shows the machines that will be waiting there.
+     */
+    private fun drawNeighbours(r: DrawSink, w: World, cam: Camera) {
+        val cfg = w.cfg
+        Street.prev(cfg)?.let { p ->
+            val l = com.ngstudio.burgerready.game.Layouts.get(p.layoutId)
+            val x0 = Street.leftX(l)
+            if (cam.targetX - (x0 + l.w) < 15f) drawLot(r, cam, p, l, x0, full = true, rise = 1f)
+        }
+        Street.next(cfg)?.let { n ->
+            val l = com.ngstudio.burgerready.game.Layouts.get(n.layoutId)
+            val x0 = Street.rightX(w.layout)
+            val rise = if (expandT < 0f) 0f else ((expandT - 0.8f) / 1.2f).coerceIn(0f, 1f)
+            if (x0 - cam.targetX < 15f || expandT >= 0f) drawLot(r, cam, n, l, x0, full = false, rise = rise)
+            // once the NEW RESTAURANT pad shows, chevrons on the sidewalk point the way
+            if (expandT < 0f && w.pads.any { it.visible && !it.done && it.spec.kind == PadKind.EXPAND }) {
+                val arrow = atlas.uv("arrow")
+                for (k in 0 until 4) {
+                    val ph = ((time * 1.2f + k * 0.25f) % 1f)
+                    r.sprite(w.layout.w + 0.8f + k * 1.3f, 0.07f, w.layout.d + 1.1f, 0.7f, 0.7f, arrow, 1f, 0.76f, 0.24f, 0.4f + 0.6f * (1f - ph), rot = (-PI / 2).toFloat(), mode = 1)
+                }
+            }
+        }
+    }
+
+    private fun drawLot(r: DrawSink, cam: Camera, cfg: com.ngstudio.burgerready.game.RestaurantConfig, lay: com.ngstudio.burgerready.game.Layout, x0: Float, full: Boolean, rise: Float) {
+        val st = com.ngstudio.burgerready.game.Restaurants.storeAt(cfg.index)
+        val c = lotColors(st)
+        val trim = if (full || rise > 0f) c[0] else GHOST
+        val built = full || rise > 0f
+        // floor
+        val floorModel = mdl(st.floor) ?: mdl("floor_wood")
+        for (zi in 0 until lay.d) for (xi in 0 until lay.w) {
+            val t = if (built) c[1] else SLAB
+            drawModel(r, floorModel, x0 + xi + 0.5f, 0f, zi + 0.5f, 0f, 1f, t, shadow = false)
+        }
+        // walls: ghosts on an empty lot, rising (scale + pop) when the NEW RESTAURANT pad is bought
+        val wallM = mdl("wall"); val winM = mdl("wall_window")
+        val half = (PI / 2).toFloat()
+        val k = if (full) 1f else if (rise <= 0f) 0.35f else rise
+        val pop = if (!full && rise > 0f && rise < 1f) 1f + sin(rise * PI.toFloat()) * 0.08f else 1f
+        val a = if (full || rise >= 1f) 1f else 0.32f + 0.68f * rise
+        val sy = (0.25f + 0.75f * k) * pop
+        for (xi in 0 until lay.w) drawModel(r, if (xi in lay.windowsBack) winM ?: wallM else wallM, x0 + xi + 0.5f, 0f, 0f, 0f, 1f, trim, alpha = a, sy = sy)
+        for (zi in 0 until lay.d) {
+            val m = if (zi in lay.windowsSide) winM ?: wallM else wallM
+            drawModel(r, m, x0, 0f, zi + 0.5f, half, 1f, trim, alpha = a, sy = sy)
+            drawModel(r, m, x0 + lay.w, 0f, zi + 0.5f, -half, 1f, trim, alpha = a, sy = sy)
+        }
+        for (xi in 0 until lay.w) {
+            val cx = xi + 0.5f
+            if (abs(cx - lay.doorX) < 1.0f) continue
+            drawModel(r, wallM, x0 + cx, 0f, lay.d.toFloat(), PI.toFloat(), 1f, trim, alpha = a, sy = 0.45f * sy)
+        }
+        if (built) {
+            // the machines: all of them in the finished restaurant, the ones that will be waiting in the next one
+            for (i in cfg.stations.indices) {
+                val spec = cfg.stations[i]
+                val free = cfg.pads.any { it.kind == PadKind.BUILD_STATION && it.ref == i && it.cost == 0L }
+                if (!full && !free) continue
+                val sl = lay.stationSlots[spec.slot.coerceIn(0, lay.stationSlots.size - 1)]
+                drawModel(r, mdl(spec.type.model), x0 + sl.x, 0f, sl.z, 0f, (0.6f + 0.4f * k) * pop, c[0], outline = true)
+            }
+            drawModel(r, mdl("counter"), x0 + lay.counter.x, 0f, lay.counter.z, 0f, 1f, c[0], outline = true)
+            if (full) for (t in lay.tables) {
+                val tm = mdl(if (t.seats == 4) "table4" else "table2")
+                drawModel(r, tm, x0 + t.p.x, 0f, t.p.z, 0f, 1f, c[2], outline = true)
+            }
+            // signature props by the entrance
+            for (i in 0 until minOf(2, st.props.size)) {
+                val pm = mdl(st.props[i]) ?: continue
+                if (pm.radius > 1.6f) continue
+                val sc = minOf(1f, 0.6f / maxOf(0.1f, pm.radius))
+                drawModel(r, pm, x0 + lay.doorX + (if (i == 0) -2.45f else 2.5f), 0f, lay.d + 1.95f, 0f, sc, c[0])
+            }
+        } else {
+            // still GrayBox's lot (docs/STORY_SCRIPT.md): its gray kiosk hums by the door until the lights come on
+            val kx = x0 + Street.kioskX(lay); val kz = Street.kioskZ(lay)
+            drawModel(r, mdl("store_tokyo_vending_machine"), kx, 0f, kz, 0f, 1.25f, GRAY_KIOSK, outline = true, darken = 0.45f)
+            TextDraw.draw(r, atlas, cam, "GRAYBOX", kx, 2.55f + sin(time * 1.5f) * 0.03f, kz, 0.36f, 0.62f, 0.64f, 0.7f)
+            drawModel(r, mdl("region_harbor_crate_stack"), x0 + 1.4f, 0f, lay.d - 1.6f, 0.3f, 1f, null)
+            drawModel(r, mdl("region_castle_barrels"), x0 + lay.w - 1.6f, 0f, 1.8f, 0f, 1f, null)
+        }
+        // name sign floating over the lot
+        val label = if (full) lotLabels.getOrPut(st.id) { st.name.uppercase() }
+            else if (rise >= 1f) openLabels.getOrPut(st.id) { st.name.uppercase() + " IS OPEN!" }
+            else nextLabels.getOrPut(st.id) { "NEXT: " + st.name.uppercase() }
+        val bob = if (full) 0f else sin(time * 2f) * 0.08f
+        TextDraw.draw(r, atlas, cam, label, x0 + lay.w * 0.5f, 3.4f + bob, lay.d * 0.5f, 0.55f, if (full) 1f else 1f, if (full) 0.95f else 0.82f, if (full) 0.85f else 0.3f)
     }
 
     private fun darken(c: Int, k: Float): Int {
@@ -441,7 +553,7 @@ class WorldView(
         return (rr shl 16) or (gg shl 8) or bb
     }
 
-    private fun drawStations(r: Renderer, w: World, cam: Camera, trim: FloatArray) {
+    private fun drawStations(r: DrawSink, w: World, cam: Camera, trim: FloatArray) {
         for (s in w.stations) {
             if (!s.built) continue
             val model = mdl(s.spec.type.model)
@@ -479,7 +591,7 @@ class WorldView(
         return racks
     }
 
-    private fun drawCounter(r: Renderer, w: World, trim: FloatArray) {
+    private fun drawCounter(r: DrawSink, w: World, trim: FloatArray) {
         val c = w.layout.counter
         val model = mdl("counter")
         drawModel(r, model, c.x, 0f, c.z, 0f, 1f, trim, outline = true)
@@ -495,7 +607,7 @@ class WorldView(
         }
     }
 
-    private fun drawDrive(r: Renderer, w: World, trim: FloatArray) {
+    private fun drawDrive(r: DrawSink, w: World, trim: FloatArray) {
         val dv = w.layout.drive ?: return
         if (!w.driveBuilt) return
         val model = mdl("drive_window")
@@ -516,7 +628,7 @@ class WorldView(
         }
     }
 
-    private fun drawTables(r: Renderer, w: World, seat: FloatArray) {
+    private fun drawTables(r: DrawSink, w: World, seat: FloatArray) {
         for (t in w.tables) {
             if (!t.built) continue
             val tm = mdl(if (t.slot.seats == 4) "table4" else "table2")
@@ -535,7 +647,7 @@ class WorldView(
         }
     }
 
-    private fun drawPiles(r: Renderer, w: World) {
+    private fun drawPiles(r: DrawSink, w: World) {
         // The register pile is drawn 0.35 m further from the counter than where it is collected (the magnet radius
         // covers that easily): at its true spot the food racks on the counter and the cashier hid it.
         drawPile(r, w.counterPile, dz = -0.35f)
@@ -546,7 +658,7 @@ class WorldView(
      * Money waiting at the register: banded cash bricks (`food_cash`) in a 2×2 footprint, stacked up to 8 high
      * (the genre's "tall stack" reward; round 3 replaced the coin towers).
      */
-    private fun drawPile(r: Renderer, pile: com.ngstudio.burgerready.game.CoinPile, dz: Float = 0f) {
+    private fun drawPile(r: DrawSink, pile: com.ngstudio.burgerready.game.CoinPile, dz: Float = 0f) {
         run {
             if (pile.visual <= 0) return
             val cash = mdl("food_cash")
@@ -562,7 +674,7 @@ class WorldView(
         }
     }
 
-    private fun drawPads(r: Renderer, w: World, cam: Camera, trim: FloatArray) {
+    private fun drawPads(r: DrawSink, w: World, cam: Camera, trim: FloatArray) {
         for (pad in w.pads) {
             if (!pad.visible || pad.done) continue
             val kind = pad.spec.kind
@@ -603,6 +715,12 @@ class WorldView(
                 PadKind.EXPAND -> "star"
             }
             r.sprite(pad.x, hover + 0.4f * big2 + 0.26f, pad.z, 0.5f, 0.5f, atlas.uv(icon), 1f, if (kind == PadKind.EXPAND) 0.8f else 1f, if (kind == PadKind.EXPAND) 0.2f else 1f)
+            if (kind == PadKind.BUILD_STATION && w.stations[pad.spec.ref].item in newItemsOf(w)) {
+                // the restaurant's new item (game/Menus.kt): a pulsing NEW! over its machine's pad
+                val pulse = 1f + sin(time * 5f) * 0.08f
+                // beside the icon (the guide pointer bounces above it)
+                TextDraw.draw(r, atlas, cam, "NEW!", pad.x - 0.66f, hover + 0.4f * big2 + 0.24f, pad.z, 0.3f * pulse, 1f, 0.42f, 0.62f)
+            }
             val tag = when (kind) {
                 PadKind.UPGRADE_STATION -> "UPGRADE"
                 PadKind.HIRE -> hireTag[pad.spec.ref / 10]
@@ -614,6 +732,19 @@ class WorldView(
         }
     }
 
+    private var newFor: Any? = null
+    private val newItems = HashSet<Item>()
+
+    /** Items this restaurant serves that the previous one did not (cached per restaurant). */
+    private fun newItemsOf(w: World): Set<Item> {
+        if (newFor !== w.cfg) {
+            newFor = w.cfg; newItems.clear()
+            val prev = com.ngstudio.burgerready.game.Restaurants.previousMenu(w.cfg.index)
+            if (prev != null) for (it in w.cfg.menu) if (it !in prev) newItems.add(it)
+        }
+        return newItems
+    }
+
     /** Height of a pad's price label; the guide pointer floats above the icon that sits on top of it. */
     private fun padHover(kind: PadKind) = if (kind == PadKind.EXPAND) 1.5625f else 1.25f
 
@@ -622,7 +753,7 @@ class WorldView(
     private val PAD_EXPAND = rgbF(0xFF5FA2)
     private val PAD_BUILD = rgbF(0x2ED58A)
 
-    private fun drawTroubles(r: Renderer, w: World, cam: Camera) {
+    private fun drawTroubles(r: DrawSink, w: World, cam: Camera) {
         for (t in w.troubles) {
             if (t.done) continue
             when (t.kind) {
@@ -653,13 +784,13 @@ class WorldView(
         }
     }
 
-    private fun alert(r: Renderer, x: Float, y: Float, z: Float, icon: String, cr: Float, cg: Float, cb: Float) {
+    private fun alert(r: DrawSink, x: Float, y: Float, z: Float, icon: String, cr: Float, cg: Float, cb: Float) {
         val b = 1f + sin(time * 8f) * 0.08f
         r.sprite(x, y, z, 0.62f * b, 0.62f * b, atlas.uv("badge"), 1f, 1f, 1f)
         r.sprite(x, y, z, 0.44f * b, 0.44f * b, atlas.uv(icon), cr, cg, cb)
     }
 
-    private fun drawPowerUps(r: Renderer, w: World) {
+    private fun drawPowerUps(r: DrawSink, w: World) {
         for (p in w.powerUps) {
             val bob = 0.55f + sin(p.t * 4f) * 0.12f
             val fade = if (p.ttl < 2f) (if ((p.ttl * 6f).toInt() % 2 == 0) 0.4f else 1f) else 1f
@@ -671,7 +802,7 @@ class WorldView(
         }
     }
 
-    private fun drawCustomers(r: Renderer, w: World, cam: Camera) {
+    private fun drawCustomers(r: DrawSink, w: World, cam: Camera) {
         for (c in w.customers) {
             val model = mdl(charModel[c.species.ordinal])
             val shirt = shirtRgb[c.shirt % shirtRgb.size]
@@ -706,7 +837,7 @@ class WorldView(
 
     private val bubbleItems = ArrayList<Int>()
 
-    fun orderBubble(r: Renderer, cam: Camera, x: Float, z: Float, order: IntArray, got: IntArray, patience: Float, front: Boolean, special: Boolean) {
+    fun orderBubble(r: DrawSink, cam: Camera, x: Float, z: Float, order: IntArray, got: IntArray, patience: Float, front: Boolean, special: Boolean) {
         bubbleItems.clear()
         for (i in order.indices) if (order[i] - got[i] > 0) bubbleItems.add(i)
         if (bubbleItems.isEmpty()) return
@@ -734,7 +865,7 @@ class WorldView(
         }
     }
 
-    private fun drawCars(r: Renderer, w: World) {
+    private fun drawCars(r: DrawSink, w: World) {
         for (car in w.cars) {
             val model = mdl(if (car.van) "van" else "car") ?: mdl("car")
             val col = carRgb[car.color % carRgb.size]
@@ -754,11 +885,11 @@ class WorldView(
         }
     }
 
-    fun carBubbles(r: Renderer, w: World, cam: Camera) {
+    fun carBubbles(r: DrawSink, w: World, cam: Camera) {
         for (car in w.cars) if (car.state == CarState.ORDERING) orderBubble(r, cam, car.x, car.z, car.order, car.got, car.patience / car.maxPatience, true, false)
     }
 
-    private fun drawStaff(r: Renderer, w: World) {
+    private fun drawStaff(r: DrawSink, w: World) {
         for (s in w.staff) {
             val model = mdl(charModel[s.species.ordinal])
             walkPose(pose, s.walkPhase, s.speed, s.stack.isNotEmpty(), s.hashCode() and 31)
@@ -771,7 +902,7 @@ class WorldView(
         }
     }
 
-    private fun drawPlayer(r: Renderer, w: World, style: VisualStyle) {
+    private fun drawPlayer(r: DrawSink, w: World, style: VisualStyle) {
         val p = w.player
         val model = mdl(charModel[style.playerSpecies.ordinal])
         walkPose(pose, p.walkPhase, p.speed, p.stack.isNotEmpty(), 0)
@@ -803,7 +934,7 @@ class WorldView(
     private var guideT = 0f
     private var guideGoalX = 0f; private var guideGoalZ = 0f
 
-    private fun drawGuide(r: Renderer, w: World) {
+    private fun drawGuide(r: DrawSink, w: World) {
         if (!w.guidanceTarget(guideTarget)) return
         val g = guideTarget
         val p = w.player
@@ -829,7 +960,7 @@ class WorldView(
             var s = carry
             while (s < seg && placed < 12) {
                 val a = (1f - placed / 12f).coerceIn(0.3f, 1f)
-                r.sprite(px + ux * s, 0.08f, pz + uz * s, 0.6f, 0.6f, atlas.uv("arrow"), 0.24f, 0.86f, 0.59f, a * 0.95f, rot = -yaw, mode = 1)
+                r.sprite(px + ux * s, 0.08f, pz + uz * s, 0.72f, 0.72f, atlas.uv("arrow"), 0.24f, 0.86f, 0.59f, a * 0.95f, rot = -yaw, mode = 1)
                 s += 0.8f; placed++
             }
             carry = s - seg

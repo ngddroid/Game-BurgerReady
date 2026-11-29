@@ -17,7 +17,9 @@ class StoryTest {
             val beats = Story.beatsFor(r)
             assertEquals("R$r arrival", 1, beats.count { it.trigger == Trigger.ARRIVE })
             val mids = beats.filter { it.trigger == Trigger.CUE }
-            assertTrue("R$r needs 1–2 mid-build beats, has ${mids.size}", mids.size in 1..2)
+            // two milestones, plus Dot's delivery of the new machine from the second restaurant on
+            assertTrue("R$r needs 1–3 mid-build beats, has ${mids.size}", mids.size in 1..3)
+            if (r > 0) assertTrue("R$r needs its new-dish delivery", mids.any { it.cue == Cue.NEWDISH })
             assertEquals("R$r mid beats need distinct cues", mids.size, mids.map { it.cue }.toSet().size)
             if (r < Restaurants.CLASSIC - 1) assertNotNull("R$r completion beat", Story.completion(r))
             else assertEquals(Trigger.FINALE, Story.finale.trigger)
@@ -50,7 +52,8 @@ class StoryTest {
         assertEquals("s3_raccoon", Story.next(3, Cue.RACCOON.bit, seen, false)?.id)
         assertEquals("s3_half", Story.next(3, Cue.HALF.bit, seen, false)?.id)
         // completion beats are not milestone beats (the EXPAND flow shows them)
-        assertNull(Story.next(3, all, seen + "s3_raccoon" + "s3_half", false))
+        assertEquals("s3_newdish", Story.next(3, Cue.NEWDISH.bit, seen, false)?.id)
+        assertNull(Story.next(3, all, seen + "s3_raccoon" + "s3_half" + "s3_newdish", false))
         // a restaurant that was already finished on entry stays quiet
         assertNull(Story.next(0, all, emptySet(), completeOnEntry = true))
         // …except the grand finale, which fires once the last restaurant is fully built
@@ -90,6 +93,27 @@ class StoryTest {
             println("story R$r: all mid-beat cues seen at ${"%.1f".format(seenAt / 60f)} min")
             assertTrue("R$r cues never seen: $wanted", wanted.isEmpty())
         }
+    }
+
+    /** World Tour deliveries: every template fits, each restaurant always says the same, and they fire on NEWDISH. */
+    @Test
+    fun tourDeliveriesAreShortStableAndFire() {
+        for (t in TourStory.allDeliveryLines()) assertTrue("too long (${t.length}): $t", t.length <= 72)
+        val g = Tour.globalIndex(3, 7)
+        val a = Story.tourDelivery(g)!!
+        assertEquals(a.lines.map { it.text }, Story.tourDelivery(g)!!.lines.map { it.text })
+        assertEquals(a, Story.beat(a.id))
+        assertTrue(a.id.startsWith("t_") && a.id.endsWith("_new"))
+        assertEquals(a.id, Story.next(g, Cue.NEWDISH.bit, emptySet(), completeOnEntry = false)?.id)
+        assertNull(Story.next(g, Cue.NEWDISH.bit, setOf(a.id), completeOnEntry = false))
+        // the cue: the restaurant's featured new machine built
+        val w = World(Restaurants.config(g), PlayerStats())
+        assertNotNull(w.featuredItem)
+        assertEquals(0, Story.cues(w) and Cue.NEWDISH.bit)
+        w.debugAction(1)
+        assertTrue((Story.cues(w) and Cue.NEWDISH.bit) != 0)
+        // every tour restaurant has a delivery (something new everywhere)
+        for (k in Restaurants.CLASSIC until Restaurants.TOTAL) assertNotNull("#$k", Story.tourDelivery(k))
     }
 
     @Test

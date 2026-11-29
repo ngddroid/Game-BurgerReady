@@ -50,6 +50,9 @@ class GameRepo(private val context: Context) {
     fun load() {
         val loaded = read(file) ?: read(backup)
         if (loaded != null) state.value = if (loaded.selectedStore in loaded.stores) loaded else loaded.copy(selectedStore = "wagon", stores = loaded.stores + ("wagon" to (loaded.stores["wagon"] ?: 0)))
+        // carry-over made some machines free: pay back anything already paid towards them, once (nothing is lost)
+        val migrated = refundFreePads(data)
+        if (migrated !== data) update { migrated }
         startIncomeClocks()
         ensureDaily()
         // saves that finished the classic Voyage (finale and Golden Tour hook seen) before the World Tour existed
@@ -464,6 +467,26 @@ class GameRepo(private val context: Context) {
             put("music", d.music); put("sfx", d.sfx); put("haptics", d.haptics); put("musicVolume", d.musicVolume.toDouble()); put("sfxVolume", d.sfxVolume.toDouble())
             put("quality", d.quality); put("highFps", d.highFps)
             put("story", JSONArray(d.story.toList())); put("gold", JSONObject(d.gold as Map<*, *>)); put("voyageSeen", d.voyageSeen)
+        }
+
+        /**
+         * Pads that became free with carry-over (docs/GODOT_UPGRADE_PLAN.md §3) but were partly paid in an older save:
+         * the payment goes back to the wallet and the pad counts as built. Returns [d] itself when nothing changes.
+         */
+        fun refundFreePads(d: SaveData): SaveData {
+            var refund = 0L
+            var changed = false
+            val out = HashMap<String, RestaurantProgress>()
+            for ((id, p) in d.restaurants) {
+                if (!knownStore(id) || p.paid.isEmpty()) { out[id] = p; continue }
+                val free = Restaurants.config(id).pads.filter { it.cost == 0L }.map { it.id }.toSet()
+                val back = p.paid.filterKeys { it in free }
+                if (back.isEmpty()) { out[id] = p; continue }
+                refund += back.values.sum()
+                changed = true
+                out[id] = RestaurantProgress(p.done + back.keys, p.paid - back.keys)
+            }
+            return if (changed) d.copy(restaurants = out, bucks = d.bucks + refund) else d
         }
 
         private fun strSet(a: JSONArray?): Set<String> { val s = HashSet<String>(); if (a != null) for (i in 0 until a.length()) s.add(a.getString(i)); return s }

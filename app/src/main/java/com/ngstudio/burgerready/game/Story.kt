@@ -1,25 +1,29 @@
 package com.ngstudio.burgerready.game
 
 /**
- * The story of the Bun Voyage (docs/STORY_SCRIPT.md): data-driven dialogue "beats" shown as speech cards.
+ * The story, "Lights On, Bun Street" (docs/STORY_SCRIPT.md): data-driven dialogue "beats" shown as speech cards.
  *
- * A beat belongs to a restaurant and fires once: on arrival, when a milestone [Cue] first shows up in the running
- * [World] (first table, first hire, drive-thru, rush, critic, raccoon…), when the restaurant is completed (EXPAND
- * bought) or, in the last restaurant, at the grand finale. Seen beat ids are saved (`SaveData.story`) and can be
- * re-read in the Voyage Book. Nothing here touches the simulation: [cues] only reads a World.
+ * Bun Street, a food street around the world, went dark when GrayBox's vending kiosks bought every lot; each restaurant
+ * the player finishes wins a lot back and turns its lights on. A beat belongs to a restaurant and fires once: on
+ * arrival, when a milestone [Cue] first shows up in the running [World] (first table, first hire, the new machine is
+ * built, rush, critic, raccoon…), when the restaurant is completed (EXPAND bought) or, in the last restaurant, at the
+ * grand finale. World Tour restaurants get a templated delivery beat ([tourDelivery]). Seen beat ids are saved
+ * (`SaveData.story`) and can be re-read in the book. Nothing here touches the simulation: [cues] only reads a World.
  */
 enum class Speaker(val displayName: String, val role: String, val portrait: String, val fallback: String, val color: Int) {
     PATTY("Chef Patty", "That's you!", "skin_patty", "card_guest_corgi", 0xF2542D),
-    HAZEL("Hazel", "Your mentor", "cast_hazel", "card_guest_bear", 0x8B5A3C),
-    FENNA("Fenna", "Your rival", "cast_fenna", "card_guest_fox", 0x3D5BA8),
-    DOT("Dot", "Your #1 regular", "cast_dot", "card_guest_duck", 0x1FA6B8),
-    SCRAPS("Scraps", "Raccoon at large", "cast_scraps", "card_guest_raccoon", 0x5B4A70),
-    CLEMENTINE("Clementine", "Food critic", "cast_clementine", "card_guest_cat", 0x9B5CC8),
+    HAZEL("Hazel", "Opened lot one", "cast_hazel", "card_guest_bear", 0x8B5A3C),
+    FENNA("Fenna", "GrayBox manager", "cast_fenna", "card_guest_fox", 0x3D5BA8),
+    DOT("Dot", "Street Post reporter", "cast_dot", "card_guest_duck", 0x1FA6B8),
+    SCRAPS("Scraps", "Repo raccoon", "cast_scraps", "card_guest_raccoon", 0x5B4A70),
+    CLEMENTINE("Clementine", "Golden Guide critic", "cast_clementine", "card_guest_cat", 0x9B5CC8),
 }
 
 /** Milestones the story listens for; [bit] is their place in the mask from [Story.cues]. */
 enum class Cue(val bit: Int) {
     TABLE(1), HIRE(2), DRIVE(4), RUSH(8), CRITIC(16), RACCOON(32), FIRE(64), VIP(128), COMBO(256), HALF(512), FULL(1024),
+    /** The restaurant's new machine (its featured new dish, [World.featuredItem]) is built: Dot's delivery. */
+    NEWDISH(2048),
 }
 
 enum class Trigger {
@@ -58,6 +62,8 @@ object Story {
     private fun arrive(store: Int, title: String, vararg lines: Line) = Beat("s${store}_arrive", store, Trigger.ARRIVE, title, lines.toList())
     private fun cue(store: Int, cue: Cue, title: String, vararg lines: Line) = Beat("s${store}_${cue.name.lowercase()}", store, Trigger.CUE, title, lines.toList(), cue)
     private fun done(store: Int, title: String, vararg lines: Line) = Beat("s${store}_done", store, Trigger.COMPLETE, title, lines.toList())
+    /** Dot delivers the restaurant's new machine (fires when it is built). */
+    private fun delivery(store: Int, title: String, vararg lines: Line) = Beat("s${store}_newdish", store, Trigger.CUE, title, lines.toList(), Cue.NEWDISH)
 
     /** Every beat, in story order: the classic Voyage, then the World Tour. Ids are saved: never rename one. */
     val BEATS: List<Beat> by lazy { CLASSIC_BEATS + tourBeats() }
@@ -82,290 +88,337 @@ object Story {
     }
 
     private val CLASSIC_BEATS: List<Beat> = listOf(
-        Beat("prologue", -1, Trigger.PROLOGUE, "The Voyage Book", listOf(
-            l(H, "Patty! Got a minute for your old boss?"),
-            l(H, "Forty years I drove the Bun Wagon. Then I gave you the keys."),
-            l(H, "And my Voyage Book: twelve places I always meant to cook."),
-            l(P, "And I promised to fill every page. One restaurant at a time!"),
-            l(H, "That's the spirit. Send me a postcard from each one."),
+        Beat("prologue", -1, Trigger.PROLOGUE, "Bun Street", listOf(
+            l(H, "Patty? It's Hazel, from lot one on Bun Street."),
+            l(H, "GrayBox boxed up every lot. The street went gray."),
+            l(P, "Their kiosks don't even say thank you."),
+            l(H, "Light one lot, and the street starts to remember."),
+            l(P, "Then I'll light them all. Lights on, Bun Street!"),
         )),
         Beat("gold_intro", -1, Trigger.GOLD_INTRO, "Gold Stars", listOf(
-            l(H, "Back at an old page? Try for its three gold stars."),
-            l(H, "Each star pays gems and boosts this place's idle income."),
+            l(C, "Back at an old lot? It can still earn three gold stars."),
+            l(C, "Each star pays gems and boosts this lot's idle income."),
         )),
 
-        // ---- 1 Bun Wagon (the tutorial)
-        arrive(0, "The Keys",
-            l(H, "Forty years I drove this wagon, Patty. Today it's yours."),
-            l(P, "Mine? Hazel, I just wash the dishes!"),
-            l(H, "Then you know where every crumb hides. Take my Voyage Book too."),
-            l(P, "Twelve pages… twelve places?"),
-            l(H, "Places I always meant to cook. Fill them for me, starting here."),
-            l(H, "See that glowing pad? Stand on it to build your first grill."),
+        // ---- 1 Bun Wagon (the tutorial): short, the arrows do the teaching
+        arrive(0, "Lot One",
+            l(H, "This wagon opened Bun Street. Now it's yours, Patty."),
+            l(P, "Me? I refill GrayBox kiosks!"),
+            l(H, "Not anymore, kid. Stand on the glowing pad to build a grill."),
         ),
-        cue(0, Cue.TABLE, "The First Regular",
-            l(D, "Is this the Bun Wagon? I'm Dot, your first regular!"),
-            l(P, "We have regulars?"),
-            l(D, "You do now. Extra pickles, please!"),
+        cue(0, Cue.TABLE, "Front Page",
+            l(D, "A real cook on Bun Street? I'm Dot, from the Street Post!"),
+            l(D, "You're tomorrow's front page. Extra pickles, please!"),
         ),
-        cue(0, Cue.HIRE, "A Team of Two",
-            l(H, "A cashier! Now you cook while they serve."),
-            l(P, "Feels strange, giving orders."),
-            l(H, "You're not giving orders, kid. You're building a team."),
+        cue(0, Cue.HIRE, "A Crew of Two",
+            l(H, "A cashier! A crew is how a street wakes up."),
+            l(P, "And where I go next, the crew comes too."),
         ),
-        done(0, "Page One",
-            l(H, "Page one, stamped. I knew you could do it."),
-            l(P, "Where to next, Hazel?"),
-            l(H, "Page two is by the sea. Salt air makes everything tastier."),
-            l(P, "Bun voyage, little wagon!"),
+        done(0, "Lights On",
+            l(H, "Look, kid. Lot one is glowing again."),
+            l(F, "Cute. The lot next door is my GrayBox kiosk."),
+            l(P, "Not for long. Crew, grab the grill!"),
         ),
 
-        // ---- 2 Seaside Shack
-        arrive(1, "The Fox Next Door",
-            l(P, "Sand, sun and a shack of my own!"),
-            l(F, "Cute shack. I'm Fenna, from Fast Lane Burgers."),
-            l(F, "My robots flip a burger in nine seconds flat."),
-            l(P, "Do they taste like anything?"),
-            l(F, "Taste is a rounding error, sweetie."),
+        // ---- 2 Seaside Shack (new: soda)
+        arrive(1, "The Kiosk Next Door",
+            l(F, "Welcome to the beach, sweetie. I'm Fenna, GrayBox."),
+            l(F, "My kiosks sell nine hundred sodas a day."),
+            l(P, "Do they ever say thank you?"),
         ),
-        cue(1, Cue.CRITIC, "The Critic",
-            l(C, "I'm Clementine, food critic. I have eaten everywhere."),
-            l(C, "Impress me, corgi. Fast service, full order."),
-            l(P, "One perfect burger, coming up!"),
+        delivery(1, "Special Delivery",
+            l(D, "Special delivery! The old soda fountain came home."),
+            l(P, "Fizzy drinks are back on Bun Street!"),
         ),
-        cue(1, Cue.HALF, "A Long Way for Lunch",
-            l(D, "Two ferries, one bus and a bike. Worth it!"),
-            l(P, "Dot! You came all this way?"),
-            l(D, "Regulars follow their chef. The usual, please!"),
+        cue(1, Cue.CRITIC, "The Golden Guide",
+            l(C, "Clementine, Golden Guide. This street once had gold stars."),
+            l(C, "Earn them back one plate at a time, corgi."),
         ),
-        done(1, "Postcard Two",
-            l(H, "Got your postcard! Page two, stamped."),
-            l(H, "Next page has a jukebox and a checkered floor. A real diner."),
-            l(F, "A diner? I'm opening a bigger one."),
-            l(P, "See you there, Fenna!"),
+        cue(1, Cue.HALF, "Front Page",
+            l(D, "Street Post exclusive: two lots lit on Bun Street!"),
+            l(P, "Two down. A lot more to go."),
         ),
-
-        // ---- 3 Retro Diner
-        arrive(2, "Jukebox Nights",
-            l(P, "Checkered floors and a jukebox! Hazel would love it here."),
-            l(H, "I danced on that floor once, badly. Make those cheeseburgers sing!"),
-        ),
-        cue(2, Cue.DRIVE, "The Window",
-            l(F, "A drive-thru window? Copying my homework?"),
-            l(P, "Hazel's wagon had a window before you were born!"),
-            l(H, "Ha! Drop food at the window, then serve the cars."),
-        ),
-        cue(2, Cue.FIRE, "Grease Fire!",
-            l(H, "Grease fire! Stand by the grill until it's out."),
-            l(H, "Don't panic. Kitchens run hot, chefs stay cool."),
-        ),
-        done(2, "The Newsletter",
-            l(D, "Best cheeseburger ever! It's going in my newsletter!"),
-            l(P, "You have a newsletter?"),
-            l(D, "Twelve readers! Next stop, the mountains?"),
-            l(H, "Pack a scarf, Patty. Page four is chilly."),
+        done(1, "Lights On, Lot Two",
+            l(F, "My kiosk sold zero sodas today. Zero!"),
+            l(H, "Two lots lit, kid. The street remembers."),
+            l(P, "Crew! Pack the grill, the fryer and the fountain!"),
         ),
 
-        // ---- 4 Mountain Lodge
-        arrive(3, "Snow on the Roof",
-            l(P, "Brrr! Snow on the roof, fire in the grill."),
-            l(H, "Lodge folk come in hungry. Double stacks, kid, and lots of them."),
+        // ---- 3 Retro Diner (new: cheese burger)
+        arrive(2, "Diner Days",
+            l(H, "This diner had a jukebox and a cheeseburger queen."),
+            l(P, "Then let's bring both back!"),
         ),
-        cue(3, Cue.RACCOON, "Scraps",
-            l(S, "Nice fries. Mine now!"),
-            l(P, "Hey! Come back here!"),
-            l(H, "That's Scraps. Run into him and he drops the loot!"),
+        delivery(2, "The Cheese Queen",
+            l(D, "A crate from the cheeseburger queen herself!"),
+            l(P, "Cheeseburgers on the menu. Melt, my friends!"),
         ),
-        cue(3, Cue.HALF, "Frozen Robots",
-            l(F, "My kiosks froze solid. Mind if I warm up in here?"),
-            l(P, "Grab a seat. Cocoa's on the house."),
-            l(F, "…Thanks. Don't tell anyone."),
+        cue(2, Cue.DRIVE, "Window Seat",
+            l(F, "A drive-thru? That's GrayBox territory."),
+            l(P, "Cars like a smile too, Fenna."),
         ),
-        done(3, "City Lights Ahead",
-            l(H, "Four pages! Next is the big city: rooftops, lights and VIPs."),
-            l(S, "City, huh? Bigger bins…"),
-            l(P, "I heard that, Scraps!"),
+        cue(2, Cue.FIRE, "Grease Fire",
+            l(P, "Grease fire! Stand by the grill to put it out!"),
+            l(H, "Calm hands, kid. Every cook burns a few."),
+        ),
+        done(2, "Three Lots",
+            l(C, "The jukebox plays and so does the menu. One star."),
+            l(D, "Headline: THREE LOTS LIT!"),
+            l(P, "Next lot is up the mountain!"),
         ),
 
-        // ---- 5 City Rooftop
-        arrive(4, "Her Town",
-            l(P, "The whole city is glowing down there!"),
-            l(F, "Welcome to my town, corgi. Rooftop rent is brutal."),
-            l(P, "So is my grill. Let's cook!"),
+        // ---- 4 Mountain Lodge (new: double stack)
+        arrive(3, "Snow Lot",
+            l(H, "Lodge folk ski all day and eat like bears."),
+            l(P, "Then double stacks, double fast!"),
         ),
-        cue(4, Cue.VIP, "Very Important Paws",
-            l(D, "Psst! The guest with the sparkle is a VIP."),
-            l(D, "VIPs tip triple. Serve them first!"),
+        delivery(3, "Two Patties High",
+            l(D, "Special delivery, two patties high: the Double Stack!"),
+            l(P, "Biggest burger on Bun Street. Grill it!"),
+        ),
+        cue(3, Cue.RACCOON, "The Repo Raccoon",
+            l(S, "GrayBox repo service! These fries are repossessed."),
+            l(P, "Hey, put those back! Chase him, crew!"),
+        ),
+        cue(3, Cue.HALF, "Cold Kiosk",
+            l(F, "My lodge kiosk froze solid. Robots hate snow."),
+            l(P, "Come in and warm up. Cocoa's on us."),
+        ),
+        done(3, "Four Lots",
+            l(F, "Fine. Your lodge is… cozy."),
+            l(H, "Four lots lit. GrayBox is getting nervous."),
+            l(P, "Next lot is a rooftop. Up we go!"),
+        ),
+
+        // ---- 5 City Rooftop (new: milkshake)
+        arrive(4, "Above the City",
+            l(D, "A rooftop lot with city lights! My readers love a view."),
+            l(P, "And a cold shake at sunset."),
+        ),
+        delivery(4, "Dizzy Delivery",
+            l(D, "Delivery for the rooftop: one shake blender, a bit dizzy."),
+            l(P, "Shakes for everyone! Blend, blend, blend!"),
+        ),
+        cue(4, Cue.VIP, "Somebody Important",
+            l(C, "A VIP is waiting. Serve them first and fast."),
+            l(P, "Red-carpet service, coming up!"),
         ),
         cue(4, Cue.RUSH, "Rush Hour",
-            l(H, "Here comes rush hour! Keep the counter stocked."),
-            l(H, "Don't stop moving. A walkout breaks your combo."),
+            l(H, "Rush hour! The whole city is hungry."),
+            l(P, "Crew, hustle! No guest leaves sad!"),
         ),
-        done(4, "Four Stars",
+        done(4, "Five Lots",
             l(C, "Rooftop review: four stars. The fifth is for the shake."),
-            l(P, "Hazel! We got a real review!"),
-            l(H, "Frame it, then head for the desert. They love a drive-in."),
+            l(D, "STREET POST: FIVE LOTS LIT, GRAYBOX WORRIED!"),
+            l(P, "Next stop, the desert!"),
         ),
 
-        // ---- 6 Desert Drive-In
+        // ---- 6 Desert Drive-In (new: veggie burger)
         arrive(5, "The Race",
-            l(F, "Drive-thru race. Your window against my Fast Lane."),
-            l(F, "Loser buys the sodas."),
-            l(P, "You're on!"),
+            l(F, "Desert drive-thru race. My robots versus your crew."),
+            l(P, "Deal. Loser washes the trays."),
         ),
-        cue(5, Cue.DRIVE, "Open Window",
-            l(P, "Window's open! Bring on the cars!"),
-            l(H, "Drivers hate waiting. Keep that window stocked."),
+        delivery(5, "Garden Crate",
+            l(D, "A garden crate! Somebody's grandma grew these veggie patties."),
+            l(P, "Veggie burgers for the cactus crowd!"),
         ),
-        cue(5, Cue.HALF, "Dot Counts",
-            l(F, "My robots served more cars than you."),
-            l(D, "But half your cars left hungry. I counted."),
-            l(F, "You… counted?"),
+        cue(5, Cue.DRIVE, "Hot Window",
+            l(F, "My robots overheated. All of them, at once."),
+            l(P, "Keep that window stocked, crew!"),
         ),
-        done(5, "Sodas on Me",
-            l(F, "Fine, you win. Sodas are on me."),
-            l(P, "Stay for a burger?"),
-            l(F, "One. For research."),
-            l(H, "Page seven is all neon. Tokyo, here comes Patty!"),
+        cue(5, Cue.HALF, "Payday",
+            l(S, "Psst. GrayBox didn't pay me this month."),
+            l(P, "We pay in burgers, Scraps. Hot ones."),
         ),
-
-        // ---- 7 Tokyo Neon Alley
-        arrive(6, "Neon Nights",
-            l(P, "So many lights! So many hungry faces!"),
-            l(D, "I learned three words on the plane. All three mean 'burger'."),
-        ),
-        cue(6, Cue.COMBO, "Combo City",
-            l(H, "Hear that? Fast service builds a combo."),
-            l(H, "Keep the chain going and the tips keep climbing!"),
-        ),
-        cue(6, Cue.RACCOON, "Stowaway",
-            l(S, "Fancy meeting you here, chef!"),
-            l(P, "Scraps? You followed me to Tokyo?"),
-            l(S, "The fries are crunchier here. It's business."),
-        ),
-        done(6, "Worth the Flight",
-            l(C, "Tokyo verdict: worth the flight."),
-            l(P, "Seven pages, Hazel!"),
-            l(H, "Past halfway! Next, a treehouse in the jungle."),
+        done(5, "Six Lots",
+            l(F, "I lost the race, so I'll wash the trays. Don't tell my boss."),
+            l(H, "Six lots lit. Halfway home, kid."),
+            l(P, "Next lot: neon lights!"),
         ),
 
-        // ---- 8 Jungle Treehouse
-        arrive(7, "Up a Tree",
-            l(P, "A kitchen in a tree! How do the guests get up here?"),
-            l(D, "Very carefully."),
+        // ---- 7 Tokyo Neon Alley (new: bubble tea)
+        arrive(6, "Neon Night",
+            l(D, "Neon Alley! Half the signs here are GrayBox, for now."),
+            l(P, "We'll glow brighter than any sign."),
         ),
-        cue(7, Cue.HALF, "Taking Notes",
-            l(F, "My investors left. Robot kiosks don't climb trees."),
-            l(P, "So what will you do now?"),
-            l(F, "Watch you cook. Take notes."),
+        delivery(6, "Pearls Go Last",
+            l(D, "Special delivery! A tea bar, with a note: pearls go in last."),
+            l(P, "Bubble tea is back! Shake, pour, serve!"),
+        ),
+        cue(6, Cue.COMBO, "Combo",
+            l(C, "A combo! Fast service tastes better."),
+            l(P, "Keep the streak going, crew!"),
+        ),
+        cue(6, Cue.RACCOON, "Borrowing",
+            l(S, "Not stealing! Just borrowing, for my boss."),
+            l(P, "Your boss can buy a burger like everyone else!"),
+        ),
+        done(6, "Seven Lots",
+            l(C, "Neon Alley glows again. Gold stars await the patient."),
+            l(F, "My alley kiosk sold three sodas. You sold three hundred."),
+            l(P, "Next lot: into the jungle!"),
+        ),
+
+        // ---- 8 Jungle Treehouse (new: fruit smoothie)
+        arrive(7, "Treehouse",
+            l(H, "A treehouse lot! The monkeys miss their fruit stand."),
+            l(P, "Then fruit it is. And burgers, obviously."),
+        ),
+        delivery(7, "Juicy Crate",
+            l(D, "A crate of oranges and a juice press. Smoothies!"),
+            l(P, "Fresh smoothies, straight from the jungle!"),
+        ),
+        cue(7, Cue.HALF, "Lunch Break",
+            l(F, "GrayBox sent me to close you down. I came for lunch."),
+            l(P, "Table for one? The smoothie's on the house."),
         ),
         cue(7, Cue.RUSH, "Jungle Rush",
-            l(H, "Jungle rush! Nobody cooks alone, so let your helpers help."),
+            l(H, "The whole jungle is here. Rush hour, kid!"),
+            l(P, "Vines up, grills hot. Go!"),
         ),
-        done(7, "A Volcano?",
-            l(H, "Eight pages! I drew the next one, a volcano, when I was young."),
-            l(P, "A grill on a volcano? Hot!"),
+        done(7, "Eight Lots",
+            l(D, "Eight lots lit! The Street Post has four hundred readers."),
+            l(F, "Eight. GrayBox counts every one of them."),
+            l(P, "Next: the volcano. Bring oven mitts!"),
         ),
 
-        // ---- 9 Volcano Grill
-        arrive(8, "Warm Floors",
-            l(P, "The floor is warm and the grill is warmer. Let's cook!"),
-            l(H, "Mind the grease out there. Fires love a volcano."),
+        // ---- 9 Volcano Grill (new: lava nuggets)
+        arrive(8, "Hot Lot",
+            l(S, "This lot is hot. Like, actually on fire hot."),
+            l(P, "Perfect grilling weather!"),
+        ),
+        delivery(8, "Lava Trim",
+            l(D, "Special delivery! A nugget fryer with lava trim, careful!"),
+            l(P, "Lava Nuggets! Crispy outside, spicy inside!"),
         ),
         cue(8, Cue.FIRE, "Fire Next Door",
-            l(F, "Patty, my kiosk is on fire! Can you… help me?"),
-            l(P, "Grab an extinguisher. We'll do it together!"),
+            l(F, "Fire! My kiosk next door is melting!"),
+            l(P, "Grab an extinguisher, Fenna. You're crew today!"),
         ),
-        cue(8, Cue.HALF, "Why Help?",
-            l(F, "Why did you help me? I'm your rival."),
-            l(P, "Hazel says a kitchen is a team. Even the one next door."),
+        cue(8, Cue.HALF, "First Fire",
+            l(F, "That's the first fire I ever put out. It felt good."),
+            l(H, "Welcome to cooking, fox."),
         ),
-        done(8, "First Lesson",
-            l(F, "Teach me to grill, Patty. A real burger, by hand."),
-            l(P, "Lesson one: you can't rush a patty."),
-            l(H, "Next page is space. Don't ask me how I drew that."),
-        ),
-
-        // ---- 10 Space Station Diner
-        arrive(9, "Low Gravity",
-            l(P, "Low gravity! I can carry two extra burgers!"),
-            l(H, "Can you hear me up there, kid? Strap down the ketchup."),
-        ),
-        cue(9, Cue.HIRE, "400 Readers",
-            l(D, "I took a rocket! My newsletter has 400 readers now!"),
-            l(P, "Dot, you're famous!"),
-            l(D, "WE are famous. The usual, please, in zero-g."),
-        ),
-        cue(9, Cue.RUSH, "Hand-Flipped",
-            l(F, "Patty, look! I flipped a burger by hand, in space!"),
-            l(P, "It's perfect! Well… it's round-ish."),
-        ),
-        done(9, "Out of This World",
-            l(C, "Out of this world. And I don't say that lightly."),
-            l(H, "Two pages left, and one is under the sea. Bring snorkels!"),
+        done(8, "Nine Lots",
+            l(F, "I told GrayBox their kiosks melt. They laughed."),
+            l(H, "Nine lots lit. Three to go, kid."),
+            l(P, "Next stop: outer space!"),
         ),
 
-        // ---- 11 Underwater Dome
-        arrive(10, "Under the Sea",
-            l(P, "Fish outside every window. They look hungry too!"),
-            l(S, "Psst, I'm not stealing. Just… looking."),
+        // ---- 10 Space Station Diner (new: astro cone)
+        arrive(9, "Orbit",
+            l(D, "A diner in orbit! That delivery took three rockets."),
+            l(P, "Low gravity, high stacks!"),
         ),
-        cue(10, Cue.RACCOON, "Old Habits",
-            l(S, "Sorry. Old habits."),
-            l(P, "Scraps, why do you keep stealing?"),
-            l(S, "Nobody ever just offered me a burger."),
-            l(P, "Well, I'm offering. Come by after closing."),
+        delivery(9, "Mind the Swirl",
+            l(D, "Special delivery! A soft-serve machine, mind the swirl."),
+            l(P, "Astro Cones! The coolest dessert in orbit!"),
         ),
-        cue(10, Cue.HALF, "Something Special",
-            l(H, "One page left after this. The last one is special."),
-            l(P, "Special how?"),
-            l(H, "You'll see, kid. You'll see."),
+        cue(9, Cue.HIRE, "Hiring",
+            l(S, "Do you hire raccoons? I can wash, and float."),
+            l(P, "Welcome aboard, Scraps!"),
         ),
-        done(10, "The Last Page",
-            l(H, "The last page is Candy Kingdom. I'll meet you there."),
-            l(P, "You're coming? Really?"),
-            l(H, "To your grand opening? Wouldn't miss it."),
+        cue(9, Cue.RUSH, "Zero-G Rush",
+            l(C, "Rush hour in orbit. Every second counts."),
+            l(P, "Faster than light, crew!"),
+        ),
+        done(9, "Ten Lots",
+            l(S, "I quit GrayBox. Dishwashing pays in burgers."),
+            l(D, "TEN LOTS LIT! Even the moon reads the Street Post."),
+            l(P, "Next: under the sea!"),
         ),
 
-        // ---- 12 Candy Kingdom (no EXPAND pad: the finale fires when it is fully built)
-        arrive(11, "Sweet Ending",
-            l(P, "Gumdrop trees and lollipop lamps! The last page!"),
-            l(D, "I brought every issue of my newsletter. Signed!"),
+        // ---- 11 Underwater Dome (new: reef fish burger)
+        arrive(10, "The Dome",
+            l(H, "A dome under the sea. Bun Street goes everywhere."),
+            l(P, "Bubbles, coral and burgers!"),
         ),
-        cue(11, Cue.HIRE, "A Job for Scraps",
-            l(S, "I brought back everything I took. Some fries are… vintage."),
-            l(P, "Keep them. How about a job instead?"),
-            l(S, "Me? I could wash dishes."),
-            l(P, "That's exactly how I started."),
+        delivery(10, "Slightly Wet",
+            l(D, "Special delivery, slightly wet: a fish fryer!"),
+            l(P, "Reef Fish Burgers! Crispy and golden!"),
         ),
-        cue(11, Cue.HALF, "Partners",
-            l(F, "My crew wants to help. Real grills, no robots."),
-            l(P, "Welcome to the team, partner!"),
+        cue(10, Cue.RACCOON, "The Cousin",
+            l(S, "That's not me, that's my cousin! Sorry!"),
+            l(P, "Then tell him burgers are for sharing!"),
         ),
-        Beat("s11_finale", 11, Trigger.FINALE, "Grand Opening", listOf(
-            l(H, "Patty. Look at this place."),
-            l(P, "Twelve pages, Hazel. Every one stamped."),
-            l(H, "You did more than fill my book. You built a family."),
-            l(F, "And a franchise!"),
-            l(D, "And a newsletter empire!"),
+        cue(10, Cue.HALF, "Decision",
+            l(F, "GrayBox wants me to unplug your dome."),
+            l(P, "Will you?"),
+            l(F, "I haven't decided yet."),
+        ),
+        done(10, "Eleven Lots",
+            l(F, "I decided. I'm done with GrayBox."),
+            l(H, "Eleven lots lit. One left, the sweetest one."),
+            l(P, "Candy Kingdom, here we come!"),
+        ),
+
+        // ---- 12 Candy Kingdom (new: cotton candy): the grand opening
+        arrive(11, "The Last Gray Lot",
+            l(C, "Candy Kingdom. GrayBox's last lot on the street."),
+            l(P, "Then let's light it up for good!"),
+        ),
+        delivery(11, "Last Delivery",
+            l(D, "Last delivery of the voyage: a cotton candy spinner!"),
+            l(P, "Fluffy, pink and fresh. Spin it!"),
+        ),
+        cue(11, Cue.HIRE, "New Aprons",
+            l(F, "I brought my old kiosk crew. They want to cook for real."),
+            l(P, "Aprons on, everyone. Welcome!"),
+        ),
+        cue(11, Cue.HALF, "Clean Dishes",
+            l(S, "I washed every dish in Candy Kingdom. Twice."),
+            l(H, "You've come a long way, Scraps."),
+        ),
+        Beat("s11_finale", 11, Trigger.FINALE, "Lights On, Bun Street", listOf(
+            l(H, "Patty. Look down the street."),
+            l(P, "Twelve lots, Hazel. Every light is on."),
+            l(D, "Front page: BUN STREET IS BACK!"),
+            l(F, "GrayBox sold me their last kiosk. It's a grill now."),
             l(S, "And the dishes are done!"),
-            l(H, "One last gift: a golden book. Every page is blank."),
-            l(H, "Now you write your own. Bun voyage, Chef Patty."),
+            l(H, "One more thing, kid. Bun Street goes all the way around the world."),
+            l(P, "Then the lights go on all the way around!"),
         )),
-        Beat("golden_tour", 11, Trigger.POSTGAME, "The Golden Tour", listOf(
-            l(C, "Not so fast, chef. The Golden Guide is watching."),
-            l(C, "Every restaurant can earn three gold stars. Thirty-six in all."),
-            l(P, "Then the voyage isn't over. Let's go for gold!"),
+        Beat("golden_tour", 11, Trigger.POSTGAME, "The Golden Guide", listOf(
+            l(C, "The Golden Guide is back too. Three gold stars per lot."),
+            l(C, "Thirty-six in all, chef. Shine every one."),
+            l(P, "Lights on, and gold on top!"),
         )),
-        Beat("golden_book", -1, Trigger.EPILOGUE, "Every Page Gold", listOf(
-            l(C, "Thirty-six gold stars? That has never happened, ever."),
-            l(H, "Proud of you, kid. Every page is gold."),
+        Beat("golden_book", -1, Trigger.EPILOGUE, "Every Lot Golden", listOf(
+            l(C, "Thirty-six gold stars. Bun Street shines again."),
+            l(H, "Proud of you, kid. Every lot is golden."),
             l(P, "Thanks, Hazel. Now… who's hungry?"),
         )),
     )
 
     private val byId by lazy { BEATS.associateBy { it.id } }
-    fun beat(id: String): Beat? = byId[id]
+    fun beat(id: String): Beat? = byId[id] ?: tourDeliveryById(id)
+
+    // ------------------------------------------------------------------------------------------ World Tour deliveries
+    private val deliveries = HashMap<Int, Beat>()
+
+    /**
+     * The templated storylet of World Tour restaurant [global]: when its new machine is built, Dot delivers it and the
+     * chef answers. Lines are picked from [TourStory] pools with an [Rng] seeded by the restaurant, so a restaurant
+     * always says the same thing (ids `t_<store id>_new` are saved like any beat). Made on demand: no 500 configs at start.
+     */
+    fun tourDelivery(global: Int): Beat? {
+        if (global < Restaurants.CLASSIC || global >= Restaurants.TOTAL) return null
+        synchronized(deliveries) {
+            deliveries[global]?.let { return it }
+            val cfg = Restaurants.config(global)
+            val prev = Restaurants.previousMenu(global) ?: return null
+            val dish = cfg.menu.firstOrNull { it !in prev } ?: return null
+            val b = Beat("t_${cfg.storeId}_new", global, Trigger.CUE, "Special Delivery", TourStory.delivery(global, dish), Cue.NEWDISH)
+            deliveries[global] = b
+            return b
+        }
+    }
+
+    private fun tourDeliveryById(id: String): Beat? {
+        if (!id.startsWith("t_") || !id.endsWith("_new")) return null
+        val g = Tour.indexOf(id.removePrefix("t_").removeSuffix("_new")) ?: return null
+        return tourDelivery(g)
+    }
     fun beatsFor(store: Int): List<Beat> = BEATS.filter { it.store == store && it.trigger != Trigger.POSTGAME && it.trigger != Trigger.EPILOGUE }
     fun completion(store: Int): Beat? = BEATS.firstOrNull { it.store == store && it.trigger == Trigger.COMPLETE }
     val finale: Beat get() = byId.getValue("s11_finale")
@@ -393,6 +446,8 @@ object Story {
                 else -> {}
             }
         }
+        // World Tour: Dot's templated delivery when the restaurant's new machine is built
+        if (!completeOnEntry && arrived && (cues and Cue.NEWDISH.bit) != 0) tourDelivery(store)?.let { if (it.id !in seen) return it }
         return null
     }
 
@@ -415,6 +470,8 @@ object Story {
             if (t.kind == TroubleKind.FIRE) m = m or Cue.FIRE.bit
         }
         if (w.combo >= 2f) m = m or Cue.COMBO.bit
+        val featured = w.featuredItem
+        if (featured != null) for (i in w.stations.indices) { val st = w.stations[i]; if (st.built && st.item == featured) { m = m or Cue.NEWDISH.bit; break } }
         val built = w.builtCount
         if (built * 2 >= w.cfg.buildPads) m = m or Cue.HALF.bit
         if (built >= w.cfg.buildPads) m = m or Cue.FULL.bit

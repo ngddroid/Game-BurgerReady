@@ -98,6 +98,20 @@ These appear in stacks of up to 30, so keep them low-poly but rounded.
 | `cash` | 0.22×0.11, h0.047 | Banded brick of green bills (mustard band, tomato stamp, dark ovals). Stacked 2×2 × up to 8 at registers by `WorldView.drawPile` (≤ 400 tris; 256 today) |
 | `gem` | 0.14 | Faceted teal gem |
 | `patty_raw` | Ø0.24, h0.05 | Pink raw patty (sits on the grill) |
+| `boba` | Ø0.14, h0.30 (`@top` 0.24) | Bubble Tea (`st_teabar`): tall tumbler, dark tapioca-pearl layer with pearls pressing on the wall, caramel milk tea, clear dome lid (glass colour), wide purple straw |
+| `smoothie` | Ø0.14, h0.28 (`@top` 0.20) | Fruit Smoothie (`st_juicer`): glass tumbler of mango smoothie with a swirled top, kiwi wheel slotted on the rim, sky/white striped straw |
+| `nuggets` | 0.20×0.18, h0.21 (`@top` 0.12) | Lava Nuggets (`st_nuggets`): charcoal paper box with a lava-orange band and flame mark, lid flipped open at the back, golden and spicy-orange nuggets |
+| `cone` | Ø0.13, h0.28 (`@top` 0.26) | Astro Cone (`st_softserve`): checkered waffle cone, lilac/sky spiral soft-serve swirl with a curl tip and sprinkles |
+| `fish` | 0.36×0.32, h0.20 (`@top` 0.20) | Reef Fish Burger (`st_fishfryer`): sesame bun, lettuce, golden fish-shaped fillet whose tail fin pokes out front-right, white tartar ruffle |
+| `cotton` | Ø0.21, h0.32 (`@top` 0.29) | Cotton Candy (`st_spinner`): pink / pale-pink / sky fluff cloud on a rolled white paper stick with a pink band |
+| `hotdog` | 0.28×0.13, h0.10 (`@top` 0.09) | Hot Dog (`st_roller`): split bun, sausage poking out both ends, mustard zigzag |
+| `coffee` | Ø0.13, h0.20 (`@top` 0.19) | Coffee (`st_coffee`): white takeaway cup, kraft sleeve with a coffee-bean stamp (front and back), cocoa lid with a sip spout |
+| `donut` | Ø0.20, h0.07 (`@top` 0.06) | Donut (`st_donut`): golden ring, pink frosting with drippy edges, 14 coloured sprinkles |
+| `popcorn` | Ø0.16, h0.27 (`@top` 0.23) | Popcorn (`st_popcorn`): red/white striped bucket overflowing with lumpy cream and butter popcorn |
+| `pancakes` | Ø0.25, h0.10 (`@top` 0.085) | Pancake Stack (`st_griddle`): three pancakes on a small plate, butter pat, amber syrup with drips down the side |
+| `rings` | 0.22×0.14, h0.12 (`@top` 0.10) | Onion Rings (`st_ringfryer`): red/white striped paper boat with four golden breaded onion rings |
+
+The 12 World Tour items (`boba` … `rings`) are built by `tools/blender/food.py` (`NEW_FOODS`) and each has a recipe card `assets/ui/card_food_<id>.png` (256×256, same framing as the classic cards) rendered by `tools/blender/render_cards.py card_food_<id>`.
 
 ---
 
@@ -109,6 +123,18 @@ Footprints are in grid cells (X × Y in Blender). **Front = Blender -Y** (the si
 | `st_fryer` | 1.0×1.0 | 3,500 | `@out`, `@smoke` | Twin fry baskets in an oil well, mustard body |
 | `st_soda` | 1.0×0.8 | 3,500 | `@out` | Fountain with 3 levers, cup rack, teal body, translucent-looking dispenser panel |
 | `st_shake` | 1.0×0.8 | 3,500 | `@out`, `@spin` | Blender machine with a pink accent and a tall cup on the spindle (part `spinner`, child of root, pivot at the spindle) |
+| `st_teabar` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (pearl pot) | Tea Bar (makes `boba`), h1.40. Lavender body; three tea urns (caramel, matcha, rose) with taps on a back shelf, pot of dark tapioca pearls with a ladle, cup stack |
+| `st_juicer` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (hopper top) | Juice Press (`smoothie`), h1.52. Lime body; glass hopper heaped with oranges on a press housing, juice window, spout and jug, red-knob lever, crate of oranges |
+| `st_nuggets` | 1.0×1.0 | 3,500 | `@out`, `@smoke` (lid valve) | Nugget Fryer (`nuggets`), h1.44. Charcoal body with emissive lava trims (door flame, vents, pot band, valve); round steel pressure pot with a domed lid, clamps and a red lock wheel; gauge panel |
+| `st_softserve` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (barrel top) | Soft-Serve machine (`cone`), h1.83. White cabinet with navy star doors; sky tower with a white barrel top and a swirl sign, twin nozzles with pull handles, a cone being filled, cone tower |
+| `st_fishfryer` | 1.0×1.0 | 3,500 | `@out`, `@smoke` (vat) | Fish Fryer (`fish`), h1.51. Navy body, brass porthole, aqua wave band; fry vat with a basket of fish-shaped fillets, lid hinged open at the back with an aqua fish, breadcrumb bowl |
+| `st_spinner` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (bowl) | Candy Spinner (`cotton`), h1.49. Hot-pink candy-striped cabinet; wide steel bowl on a pedestal holding a pink floss cloud with pastel puffs and a paper stick; layered sugar jar, cup of sticks |
+| `st_roller` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (rollers) | Hot Dog Roller (`hotdog`), h1.82. Orange body; steel rollers with sausages under a canopy on two back poles (tint=True / white stripes, like `drive_window`), bun-warmer window, ketchup and mustard bottles |
+| `st_coffee` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (dome) | Coffee Machine (`coffee`), h1.41. Espresso-brown body with bean-stamped cream doors; cream espresso machine with a copper dome, twin group heads with cups, gauge, steam wand; bean grinder |
+| `st_donut` | 1.0×1.0 | 3,500 | `@out`, `@smoke` (trough) | Donut Fryer (`donut`), h1.50. Mint body with donut doors; oil trough with four floating donuts, batter funnel on a post and arm (pink crank), cooling rack with frosted donuts |
+| `st_popcorn` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (roof vent) | Popcorn Cart (`popcorn`), h1.79. Red cart on two gold-spoked wagon wheels, cream door with a gold star; kettle box (glass back and left side only, so the popcorn shows) with a tilted gold kettle and a popcorn heap, peaked roof with a star |
+| `st_griddle` | 1.0×0.8 | 3,500 | `@out`, `@smoke` (griddle) | Griddle (`pancakes`), h1.49. Sky body with syrup-drop doors; big round griddle with three pancakes, batter tank hanging from an arm, two maple syrup bottles |
+| `st_ringfryer` | 1.0×0.9 | 3,500 | `@out`, `@smoke` (kettle) | Ring Fryer (`rings`), h1.66. Plum body with gold onion-ring doors; round oil kettle with frying rings, a ring stacker (rod of raw onion rings) hanging over it from a back post, control box with a gold dial |
 | `counter` | 2.4×0.9, height 0.95 | 4,000 | `@register` (register screen), `@cashier` (floor spot behind the register, +Y side), `@rack0..@rack3` (display rack slots on top, left→right), `@queue` (floor spot in front of the register, -Y side, 0.9 m out) | Long service counter: wood top, cream front with tint=True trim band, cash register at the +X end |
 | `drive_window` | 1.6×1.2 | 3,000 | `@rack0`, `@rack1`, `@cashier`, `@car` (where cars stop, -Y side, 1.8 m out) | Kiosk-booth with a sliding window and an awning (tint stripes) |
 | `table2` | 1.0×1.0 | 1,200 | `@seat0`, `@seat1` (chair floor spots), `@tray0`, `@tray1` (table top) | Round café table |
@@ -119,6 +145,8 @@ Footprints are in grid cells (X × Y in Blender). **Front = Blender -Y** (the si
 | `upgrade_pad` | Ø1.1 | 800 | – | Same style with a fixed up-arrow emboss |
 | `staff_pad` | Ø1.1 | 800 | – | Same style with a fixed name-badge emboss |
 | `register_stand` | 0.6×0.6 | 800 | – | Small "stand here" floor marker (cashier spot) |
+
+The 12 World Tour machines (`st_teabar` … `st_ringfryer`, `stations.py` `NEW_MACHINES`) share `stations.machine_base`: plinth, body-coloured cabinet, a **tint=True trim belt** under the steel worktop (worktop top at z = 0.84) and feet. `drawStations` tints stations with the restaurant trim colour, so the belt (and the roller's canopy stripes) follow the restaurant; the classic four stations have no tint faces. `@out` sits on a tray on the front-right of the worktop at y = 0.85, with the column above it kept clear for the output stack.
 
 ## 6. Building & environment: `models/<name>.bvm`
 | Name | Size | Budget | Notes |

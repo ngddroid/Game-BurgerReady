@@ -61,7 +61,7 @@ class Particles(private val atlas: SpriteAtlas, max: Int = 900) {
         }
     }
 
-    fun draw(r: Renderer) {
+    fun draw(r: DrawSink) {
         for (i in 0 until count) {
             val t = 1f - life[i] / maxLife[i]
             val s = size0[i] + (size1[i] - size0[i]) * t
@@ -137,7 +137,7 @@ class FloatTexts(private val atlas: SpriteAtlas) {
         }
     }
 
-    fun draw(r: Renderer, cam: Camera) {
+    fun draw(r: DrawSink, cam: Camera) {
         for (f in items) {
             val k = f.t / f.life
             val pop = if (k < 0.15f) 0.6f + k / 0.15f * 0.5f else if (k < 0.25f) 1.1f - (k - 0.15f) else 1f
@@ -155,7 +155,7 @@ object TextDraw {
         return w
     }
 
-    fun draw(r: Renderer, atlas: SpriteAtlas, cam: Camera, text: String, x: Float, y: Float, z: Float, size: Float,
+    fun draw(r: DrawSink, atlas: SpriteAtlas, cam: Camera, text: String, x: Float, y: Float, z: Float, size: Float,
              cr: Float = 1f, cg: Float = 1f, cb: Float = 1f, a: Float = 1f) {
         val total = width(atlas, text, size)
         var off = -total / 2f

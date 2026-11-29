@@ -70,7 +70,8 @@ class RestaurantConfig(
 
 /** Saved state of one restaurant: completed pad ids and partial payments (pad id → amount paid). */
 data class RestaurantProgress(val done: Set<Int> = emptySet(), val paid: Map<Int, Long> = emptyMap()) {
-    fun builtCount(cfg: RestaurantConfig) = cfg.pads.count { it.kind != PadKind.EXPAND && it.id in done }
+    /** Pads bought, plus the free ones (carried machines are built on arrival, even before the first visit). */
+    fun builtCount(cfg: RestaurantConfig) = cfg.pads.count { it.kind != PadKind.EXPAND && (it.id in done || it.cost == 0L) }
     fun fraction(cfg: RestaurantConfig) = builtCount(cfg).toFloat() / max(1, cfg.buildPads)
     fun expanded(cfg: RestaurantConfig) = cfg.expandPad?.let { it.id in done } ?: (builtCount(cfg) >= cfg.buildPads)
 }
@@ -113,15 +114,11 @@ object Restaurants {
     fun storeAt(index: Int): StoreDef = if (index < CLASSIC) Stores.ALL[index.coerceIn(0, CLASSIC - 1)] else Tour.store(index.coerceAtMost(TOTAL - 1))
     fun nextStoreId(storeId: String): String? { val i = indexOf(storeId) + 1; return if (i < TOTAL) storeAt(i).id else null }
 
-    /** Menu items introduced per restaurant, in the order their stations are built. */
-    fun menuFor(index: Int): List<Item> = when (index) {
-        0 -> listOf(Item.BURGER, Item.FRIES)
-        1 -> listOf(Item.BURGER, Item.FRIES, Item.SODA)
-        2 -> listOf(Item.BURGER, Item.FRIES, Item.SODA, Item.CHEESE)
-        3 -> listOf(Item.BURGER, Item.FRIES, Item.CHEESE, Item.SODA, Item.DOUBLE)
-        4 -> listOf(Item.BURGER, Item.FRIES, Item.SODA, Item.CHEESE, Item.SHAKE, Item.DOUBLE)
-        else -> listOf(Item.BURGER, Item.FRIES, Item.SODA, Item.CHEESE, Item.SHAKE, Item.DOUBLE, Item.VEGGIE)
-    }
+    /** Menu of a restaurant (classic or World Tour), in the order its stations are built ([Menus]). */
+    fun menuFor(index: Int): List<Item> = if (index < CLASSIC) Menus.classic(index) else config(index).menu
+
+    /** Menu of the restaurant before [index] (null for the first): its machines carry over ([Menus.carried]). */
+    fun previousMenu(index: Int): List<Item>? = if (index <= 0) null else menuFor(index - 1)
 
     fun troublesFor(index: Int): List<TroubleKind> {
         val out = ArrayList<TroubleKind>()
@@ -148,7 +145,8 @@ object Restaurants {
         val slotOrder = layout.stationSlots.indices.sortedBy { abs(layout.stationSlots[it].x - layout.dropSpot.x) }
         val stations = ArrayList<StationSpec>()
         for (k in slotOrder.indices) {
-            val item = if (k < menu.size) menu[k] else (if ((k - menu.size) % 2 == 0) Item.BURGER else menu[min(menu.size - 1, 3)])
+            // spare slots get second machines of the lead item and of the fourth (classic: the burger grill)
+            val item = if (k < menu.size) menu[k] else (if ((k - menu.size) % 2 == 0) menu[0] else menu[min(menu.size - 1, 3)])
             stations.add(StationSpec(item.station!!, item, slotOrder[k]))
         }
         return stations
@@ -209,9 +207,11 @@ object Restaurants {
         val menu = menuFor(index)
 
         val stations = stationSpecs(layout, menu)
-        val weights = FloatArray(menu.size) { i ->
-            when (menu[i].station) { StationType.GRILL -> 1.0f; StationType.FRYER -> 0.85f; StationType.SODA -> 0.7f; else -> 0.6f }
-        }
+        // from Tokyo on, guests order the restaurant's new item a little more
+        val fresh = if (index >= 6) Menus.classicNew(index) else emptyList()
+        val weights = FloatArray(menu.size) { i -> Menus.weight(menu[i]) * (if (menu[i] in fresh) Menus.FEATURED else 1f) }
+        // carry-over: machines of the previous menu are already here (built on arrival, cost 0)
+        val free = Menus.carried(stations, previousMenu(index))
         val tableOrder = layout.tables.indices.sortedBy { val t = layout.tables[it].p; abs(t.x - layout.registerX) + abs(t.z - layout.counter.z) * 0.8f }
         val tables = layout.tables.size
         val drive = layout.drive != null && index >= 2
@@ -219,8 +219,9 @@ object Restaurants {
         val steps = planSteps(stations.size, tables, tableOrder, drive)
 
         // ---- costs: smooth geometric curve, scaled per kind and by the restaurant's money multiplier
-        // The first restaurant teaches with a $10 grill; every later one opens with its first grill already
-        // running (cost 0 = built on arrival), so the player can earn from the first second.
+        // The first restaurant teaches with a $10 grill; every later one opens with the previous restaurant's
+        // machines already running (cost 0 = built on arrival), so the player earns from the first second and spends
+        // on what is new.
         val n = steps.size
         val first = 10f
         val last = LAST_PAD * (1f + LAST_GROWTH * index)
@@ -228,7 +229,8 @@ object Restaurants {
         val pads = ArrayList<PadSpec>()
         steps.forEachIndexed { k, s ->
             val raw = first * g.toDouble().pow(k).toFloat() * (if (k == 0) 1f else s.weight)
-            val cost = if (k == 0 && index > 0) 0L else roundCost(raw * p)
+            val carried = s.kind == PadKind.BUILD_STATION && s.ref in free
+            val cost = if ((k == 0 && index > 0) || carried) 0L else roundCost(raw * p)
             pads.add(PadSpec(k, s.kind, s.ref, cost))
         }
         if (index < CLASSIC - 1) pads.add(PadSpec(n, PadKind.EXPAND, index + 1, roundCost(last * EXPAND_MUL * p)))

@@ -17,6 +17,12 @@ class Mesh(
 ) {
     /** One VAO per mesh with the per-instance attributes bound to the shared instance buffer. */
     var vao = 0
+    /** Godot back end: id of the mesh on the Godot side (assigned on first use, −1 = not sent yet). */
+    var id = -1
+    /** Godot back end: CPU copy of the 20-byte vertices and u16 indices (read with absolute gets only). */
+    var cpuVerts: ByteBuffer? = null
+    var cpuIdx: ByteBuffer? = null
+    var vertexCount = 0
 }
 
 class Part(
@@ -139,21 +145,36 @@ object ModelData {
     }
 }
 
-/** GPU models for one GL context, built from [ModelData] (format documented in tools/blender/bvlib.py). Must run on the GL thread. */
-class ModelCache(private val assets: AssetManager) {
+/**
+ * Models built from [ModelData] (format documented in tools/blender/bvlib.py). GL mode must run on the GL thread and
+ * uploads buffers; [cpu] mode (Godot back end) keeps the parsed data and leaves the upload to Godot.
+ */
+class ModelCache(private val assets: AssetManager, val cpu: Boolean = false) {
     private val cache = HashMap<String, Model>()
+    /** Names that failed to load, so a missing model costs one exception, not one per frame. */
+    private val missing = HashSet<String>()
 
     fun get(name: String): Model = cache.getOrPut(name) { load(name) }
-    fun getOrNull(name: String): Model? = try { get(name) } catch (e: Exception) { null }
+    fun getOrNull(name: String): Model? {
+        cache[name]?.let { return it }
+        if (name in missing) return null
+        return try { get(name) } catch (e: Exception) { missing.add(name); null }
+    }
 
-    fun clear() = cache.clear()
+    fun clear() { cache.clear(); missing.clear() }
+    /** Every model loaded so far. */
+    val loaded: Collection<Model> get() = cache.values
 
     private fun load(name: String): Model {
         val pm = ModelData.get(assets, name)
         val parts = Array(pm.parts.size) { i ->
             val p = pm.parts[i]
             var mesh: Mesh? = null
-            if (p.vbytes != null && p.ibuf != null) {
+            if (cpu && p.vbytes != null && p.ibuf != null) {
+                mesh = Mesh("$name/${p.name}", 0, 0, p.indexCount, p.minY, p.maxY, p.radius).also {
+                    it.cpuVerts = p.vbytes; it.cpuIdx = p.ibuf; it.vertexCount = p.vertexCount
+                }
+            } else if (p.vbytes != null && p.ibuf != null) {
                 val vbo = GlUtil.genBuffer()
                 GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
                 GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, p.vertexCount * 20, p.vbytes, GLES30.GL_STATIC_DRAW)

@@ -26,8 +26,9 @@ class SpriteAtlas(private val context: Context) {
     companion object {
         const val SIZE = 1024
         const val GLYPHS = "0123456789\$+-x.,kMBT!?%/:ABCDEFGHIJKLMNOPQRSTUVWXYZ "
-        const val ICON_CELL = 112
-        const val ICON_ORIGIN_Y = 640
+        /** Food icon cells, baked from the 3D models; below the last row of shapes (which ends at y = 736). */
+        const val ICON_CELL = 92
+        const val ICON_ORIGIN_Y = 740
 
         /** The drawn atlas, kept for the process: every restaurant visit has a new GL context but the same pixels. */
         private class Drawn(
@@ -54,20 +55,27 @@ class SpriteAtlas(private val context: Context) {
         regions[name] = floatArrayOf((x + 0.5f) / SIZE, (y + h - 0.5f) / SIZE, (x + w - 0.5f) / SIZE, (y + 0.5f) / SIZE)
     }
 
-    fun build() {
+    /**
+     * Draws (or reuses) the atlas bitmap and fills the UV tables, CPU only. The Godot back end uploads the pixels
+     * itself; [build] adds the GL texture for the classic engine.
+     */
+    fun prepare(): Bitmap {
         val cached = drawn
-        val bmp: Bitmap
         if (cached != null && !cached.bmp.isRecycled) {
-            bmp = cached.bmp
             regions.putAll(cached.regions); glyphAdvance.putAll(cached.advance); glyphUv.putAll(cached.uv)
             glyphAspect.putAll(cached.aspect); iconSlots.putAll(cached.icons)
-        } else {
-            bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            drawGlyphs(c)
-            drawShapes(c)
-            drawn = Drawn(bmp, HashMap(regions), HashMap(glyphAdvance), HashMap(glyphUv), HashMap(glyphAspect), HashMap(iconSlots))
+            return cached.bmp
         }
+        val bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        drawGlyphs(c)
+        drawShapes(c)
+        drawn = Drawn(bmp, HashMap(regions), HashMap(glyphAdvance), HashMap(glyphUv), HashMap(glyphAspect), HashMap(iconSlots))
+        return bmp
+    }
+
+    fun build() {
+        val bmp = prepare()
         texture = GlUtil.genTexture()
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
@@ -283,7 +291,8 @@ class SpriteAtlas(private val context: Context) {
             c.drawText("z", r.left + 14, r.bottom - 20, p); p.textSize = 38f; c.drawText("z", r.left + 50, r.top + 44, p)
         }
         // Reserve the icon block (filled by IconBaker via render-to-texture).
-        val names = listOf("burger", "cheese", "double", "veggie", "fries", "soda", "shake", "bag", "tray", "coin", "gem", "patty_raw")
+        val names = listOf("burger", "cheese", "double", "veggie", "fries", "soda", "shake", "bag", "tray", "coin", "gem", "patty_raw") +
+            com.ngstudio.burgerready.game.Item.entries.filter { it.ordinal > com.ngstudio.burgerready.game.Item.TRAY.ordinal }.map { it.id }
         var ix = 0; var iy = ICON_ORIGIN_Y
         for (n in names) {
             if (ix + ICON_CELL > SIZE) { ix = 0; iy += ICON_CELL }

@@ -116,7 +116,7 @@ fun PlayTab(onPlay: () -> Unit, openDialog: (HomeDialog) -> Unit, onRecipeBook: 
                     else ArtImage("store_${store.id}", Modifier.size(220.dp)) { GameIcon(GIcon.STORE, 120.dp, tint = rgb(store.trim)) }
                 }
                 Column(Modifier.align(Alignment.TopStart).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SideButton(GIcon.COMPASS, "Voyage", App.repo.voyageHasNew(), BV.Mustard, onVoyage)
+                    SideButton(GIcon.COMPASS, "Street", App.repo.voyageHasNew(), BV.Mustard, onVoyage)
                     SideButton(GIcon.BOOK, "Recipes", false, BV.Teal, onRecipeBook)
                     SideButton(GIcon.TROPHY, "Trophies", App.repo.unclaimedAchievements() > 0, BV.Mustard, onAchievements)
                 }
@@ -134,7 +134,7 @@ fun PlayTab(onPlay: () -> Unit, openDialog: (HomeDialog) -> Unit, onRecipeBook: 
             ) {
                 OutlinedText(store.name, size = 26.sp, color = titleColor(store), stroke = 2.dp)
                 Text(if (store.isTour) "${Tour.REGIONS[Tour.regionOf(cfg.index)].name} · stop ${Tour.stepOf(cfg.index) + 1} of ${Tour.PER_REGION} · ${store.perk}"
-                    else "Restaurant ${cfg.index + 1} of ${Restaurants.CLASSIC} · ${store.perk}", style = Type.Small.copy(textAlign = TextAlign.Center), maxLines = 2)
+                    else "Lot ${cfg.index + 1} of ${Restaurants.CLASSIC} on Bun Street · ${store.perk}", style = Type.Small.copy(textAlign = TextAlign.Center), maxLines = 2)
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth()) {
                     ProgressBar3D(built.toFloat() / cfg.buildPads, Modifier.fillMaxWidth(), color = if (complete) BV.Mint else BV.Mustard, height = 24.dp)

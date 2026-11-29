@@ -30,6 +30,10 @@ class Lighting {
     val inLit = floatArrayOf(1f, 1f, 1f)
     val inShade = floatArrayOf(0.6f, 0.6f, 0.6f)
     var interiorAmt = 0f
+    /** 0..0.75 golden-hour amount of the day cycle (Godot back end: warmer sky, longer shadows). */
+    var golden = 0f
+    /** The store's own sky colour (before night fog), for the Godot sky gradient. */
+    val storeSky = floatArrayOf(0.98f, 0.86f, 0.70f)
 
     fun normalizeSun() {
         val l = kotlin.math.sqrt(sunDir[0] * sunDir[0] + sunDir[1] * sunDir[1] + sunDir[2] * sunDir[2])
@@ -42,7 +46,7 @@ class Lighting {
  *   begin(camera) → draw(...)/sprite(...) many times → end()
  * All draw calls are batched by mesh, uploaded once and drawn instanced.
  */
-class Renderer(var quality: Quality) {
+class Renderer(var quality: Quality) : DrawSink {
     private class Batch(val mesh: Mesh) {
         var data = FloatArray(INST_FLOATS * 32)
         var count = 0
@@ -61,8 +65,10 @@ class Renderer(var quality: Quality) {
         val OUTLINE_COLOR = floatArrayOf(0.20f, 0.13f, 0.20f)
     }
 
-    val lighting = Lighting()
-    lateinit var camera: Camera
+    /** Scene lighting; the game loop owns it and hands it over (render/GameLoop). */
+    var lighting = Lighting()
+    override lateinit var camera: Camera
+    override val shadowsOn: Boolean get() = quality.shadows
     var width = 1; var height = 1
 
     private var toon = 0; private var depth = 0; private var outline = 0; private var spriteProg = 0
@@ -212,15 +218,11 @@ class Renderer(var quality: Quality) {
         drawCalls = 0; instances = 0
     }
 
-    /**
-     * Queue one instance of [mesh] with model matrix [m] (at offset [mo]).
-     * tint = rgb applied to tint-masked vertices; alpha < 1 renders in the transparent pass.
-     */
-    fun draw(
-        mesh: Mesh, m: FloatArray, mo: Int = 0,
-        r: Float = 1f, g: Float = 1f, b: Float = 1f, alpha: Float = 1f,
-        flash: Float = 0f, emit: Float = 0f, darken: Float = 0f,
-        shadow: Boolean = true, outline: Boolean = false,
+    override fun draw(
+        mesh: Mesh, m: FloatArray, mo: Int,
+        r: Float, g: Float, b: Float, alpha: Float,
+        flash: Float, emit: Float, darken: Float,
+        shadow: Boolean, outline: Boolean,
     ) {
         val trans = alpha < 0.999f
         val map = if (trans) transparent else opaque
@@ -239,11 +241,10 @@ class Renderer(var quality: Quality) {
         d[o + 20] = flash; d[o + 21] = emit; d[o + 22] = darken; d[o + 23] = 0f
     }
 
-    /** Queue a sprite. mode: 0 = camera-facing billboard, 1 = flat on the ground. Colour is straight alpha. */
-    fun sprite(
+    override fun sprite(
         x: Float, y: Float, z: Float, w: Float, h: Float, uv: FloatArray,
-        r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f,
-        rot: Float = 0f, mode: Int = 0, fill: Float = 1f,
+        r: Float, g: Float, b: Float, a: Float,
+        rot: Float, mode: Int, fill: Float,
     ) {
         if (a <= 0.001f) return
         if ((spriteCount + 1) * SPRITE_FLOATS > spriteData.size) spriteData = spriteData.copyOf(spriteData.size * 2)

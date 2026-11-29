@@ -129,6 +129,12 @@ fun OnboardingScreen(onFinish: () -> Unit, onLeave: (() -> Unit)? = null) {
     )
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
+    // New players read these pages first: start Godot behind them so the first restaurant opens at once
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        delay(800)
+        (ctx as? android.app.Activity)?.let { if (com.ngstudio.burgerready.App.useGodot(it)) com.ngstudio.burgerready.render.godot.GodotRuntime.prewarm(it) }
+    }
     // Back steps to the previous page (it used to close the app from any page); still no skip
     androidx.activity.compose.BackHandler(enabled = pager.currentPage > 0) {
         App.sfx("ui_back"); scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }

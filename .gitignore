@@ -14,3 +14,7 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Godot editor binary (unpacked locally, see tools/godot/README.md) and the Godot project cache
+tools/godot/bin/
+godot/.godot/

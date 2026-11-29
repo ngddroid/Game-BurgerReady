@@ -65,7 +65,8 @@ fun AppRoot() {
         App.sfx("ui_back"); nav.back()
     }
     BackHandler(enabled = route is Route.Home && !confirmExit) { App.sfx("ui_popup"); confirmExit = true }
-    Box(Modifier.fillMaxSize().background(BV.Cream)) {
+    // In a restaurant the root stays transparent: Godot's 3D view is a layer behind the Compose UI (MainActivity).
+    Box(Modifier.fillMaxSize().background(if (route is Route.Game) androidx.compose.ui.graphics.Color.Transparent else BV.Cream)) {
         AnimatedContent(
             targetState = route,
             transitionSpec = { (fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(180)) },

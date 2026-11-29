@@ -36,10 +36,10 @@ enum class SizeClass(
     val minMinutes: Float, val maxMinutes: Float,
 ) {
     S("Pop-up", intArrayOf(9, 10, 1, 2), 180.0, 64f, 1.6f, 3, 0.05f, 0.6f, 8, false, 1.5f, 5f, 15f),
-    M("Diner", intArrayOf(3, 4, 12, 13), 175.0, 58f, 1.9f, 4, 0.07f, 0.8f, 10, true, 1.25f, 7f, 20f),
-    L("Hall", intArrayOf(5, 6, 11, 14), 155.0, 54f, 2.2f, 5, 0.08f, 1.0f, 12, true, 1.1f, 8f, 26f),
-    XL("Grand", intArrayOf(7, 15), 155.0, 50f, 2.4f, 6, 0.09f, 1.2f, 12, true, 1.0f, 12f, 30f),
-    F("Flagship", intArrayOf(16, 8), 160.0, 50f, 2.5f, 6, 0.10f, 1.3f, 12, true, 1.0f, 10f, 32f),
+    M("Diner", intArrayOf(3, 4, 12, 13), 181.0, 58f, 1.9f, 4, 0.07f, 0.8f, 10, true, 1.25f, 7f, 20f),
+    L("Hall", intArrayOf(5, 6, 11, 14), 165.0, 54f, 2.2f, 5, 0.08f, 1.0f, 12, true, 1.1f, 8f, 26f),
+    XL("Grand", intArrayOf(7, 15), 185.0, 50f, 2.4f, 6, 0.09f, 1.2f, 12, true, 1.0f, 12f, 30f),
+    F("Flagship", intArrayOf(16, 8), 185.0, 50f, 2.5f, 6, 0.10f, 1.3f, 12, true, 1.0f, 10f, 32f),
 }
 
 object Tour {
@@ -48,7 +48,7 @@ object Tour {
      * Idle income of a fully built tour restaurant, as a share of what it earns while you play it (§5.3). Small enough
      * that offline income stays a welcome-back boost, never a replacement for play (TourTest.economyBounds).
      */
-    const val IDLE_SHARE = 0.0003
+    const val IDLE_SHARE = 0.00028
     private const val EXPAND_MUL = 2.4
     private const val BASE_PRICE = 3400.0
     /** The 20-step rhythm of every region, building up to its flagship. */
@@ -155,24 +155,33 @@ object Tour {
     }
 
     // ------------------------------------------------------------------------------------------ restaurant configs
-    /** All seven items, the region's lead first (stations are built in this order). */
-    fun menuFor(reg: RegionDef): List<Item> {
-        val all = listOf(Item.BURGER, Item.FRIES, Item.SODA, Item.CHEESE, Item.SHAKE, Item.DOUBLE, Item.VEGGIE)
-        return reg.menuLead + all.filter { it !in reg.menuLead }
+    /** Layout template of tour restaurant [global] (from its size class). */
+    fun layoutOf(global: Int): Layout {
+        val r = regionOf(global); val k = stepOf(global)
+        val size = size(k)
+        return Layouts.get(size.layouts[(r + k) % size.layouts.size])
     }
+
+    /** Back-wall station slots of tour restaurant [global]. */
+    fun slotsOf(global: Int): Int = layoutOf(global).stationSlots.size
 
     fun build(global: Int): RestaurantConfig {
         val r = regionOf(global); val k = stepOf(global)
         val reg = REGIONS[r]
         val size = size(k)
         val store = store(global)
-        val layout = Layouts.get(size.layouts[(r + k) % size.layouts.size])
-        val menu = menuFor(reg)
+        val layout = layoutOf(global)
+        // something new in every restaurant, and the last restaurant's machines come along (game/Menus.kt)
+        val menu = Menus.tour(global, layout.stationSlots.size)
         val stations = Restaurants.stationSpecs(layout, menu)
+        val specials = Menus.specials(reg.id)
         val weights = FloatArray(menu.size) { i ->
-            val base = when (menu[i].station) { StationType.GRILL -> 1.0f; StationType.FRYER -> 0.85f; StationType.SODA -> 0.7f; else -> 0.6f }
-            if (menu[i] in reg.menuLead) base * 1.3f else base
+            val base = Menus.weight(menu[i])
+            val featured = if (i == 1) Menus.FEATURED else 1f
+            if (menu[i] in reg.menuLead || menu[i] in specials) base * 1.3f * featured else base * featured
         }
+        val prevMenu = if (global <= Restaurants.CLASSIC) Menus.classic(Restaurants.CLASSIC - 1) else Menus.tour(global - 1, slotsOf(global - 1))
+        val free = Menus.carried(stations, prevMenu)
         val tableOrder = layout.tables.indices.sortedBy { val t = layout.tables[it].p; abs(t.x - layout.registerX) + abs(t.z - layout.counter.z) * 0.8f }
         val tables = layout.tables.size
         val drive = layout.drive != null
@@ -185,12 +194,18 @@ object Tour {
         val n = steps.size
         val first = 10.0
         val earn = earningPower(global, store, size, stations, menu, weights, drive)
-        val last = max(first * 4, size.lastPadSeconds * earn)
+        // the tour's last restaurant has no NEW RESTAURANT pad to save for, so its own last pads take longer
+        val finale = if (global == Restaurants.TOTAL - 1) 1.3 else 1.0
+        // carry-over: a kitchen that arrives mostly built earns sooner, one that must build most machines later
+        val carriedShare = free.size.toDouble() / max(1, stations.size)
+        val inherited = 0.88 + 0.12 * carriedShare
+        val last = max(first * 4, size.lastPadSeconds * earn * finale * inherited)
         val g = (last / first).pow(1.0 / max(1, n - 1))
         val pads = ArrayList<PadSpec>()
         steps.forEachIndexed { idx, s ->
             val raw = first * g.pow(idx) * (if (idx == 0) 1.0 else s.weight.toDouble())
-            pads.add(PadSpec(idx, s.kind, s.ref, if (idx == 0) 0L else Restaurants.roundCostD(raw * p)))
+            val carried = s.kind == PadKind.BUILD_STATION && s.ref in free
+            pads.add(PadSpec(idx, s.kind, s.ref, if (idx == 0 || carried) 0L else Restaurants.roundCostD(raw * p)))
         }
         if (global < Restaurants.TOTAL - 1) pads.add(PadSpec(n, PadKind.EXPAND, global + 1, Restaurants.roundCostD(last * EXPAND_MUL * p)))
 

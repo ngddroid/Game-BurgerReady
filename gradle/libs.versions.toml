@@ -10,6 +10,7 @@ kotlin = "2.2.10"
 composeBom = "2026.02.01"
 splashscreen = "1.2.0"
 orgJson = "20260522"
+godot = "4.7.2.stable"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -29,6 +30,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+godot-lib = { group = "org.godotengine", name = "godot", version.ref = "godot" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

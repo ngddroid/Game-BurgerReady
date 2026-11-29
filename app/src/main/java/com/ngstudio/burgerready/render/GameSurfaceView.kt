@@ -4,31 +4,29 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
+import android.view.View
+import androidx.compose.runtime.mutableStateOf
 import com.ngstudio.burgerready.engine.Quality
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
-import kotlin.math.hypot
-import kotlin.math.min
 
 /**
- * GL surface hosting the game. A floating joystick appears wherever the finger lands; its state is
- * mirrored into [joystick] so the Compose HUD can draw the ring.
+ * The classic engine's GL surface (a [GameHost]). A floating joystick appears wherever the finger lands; its state
+ * is mirrored into [joystick] so the Compose HUD can draw the ring.
  */
 @SuppressLint("ViewConstructor")
-class GameSurfaceView(context: Context, quality: Quality) : GLSurfaceView(context) {
+class GameSurfaceView(context: Context, quality: Quality) : GLSurfaceView(context), GameHost {
     val game = GameRenderer(context.applicationContext, quality)
+    override val view: View get() = this
+    override val joystick = Joystick()
+    override val firstFrame = mutableStateOf(false)
+    override val engineName = "GL"
+    private val touch = JoystickTouch(joystick, resources.displayMetrics.density * 56f)
 
-    class Joystick {
-        @Volatile var active = false; @Volatile var ox = 0f; @Volatile var oy = 0f; @Volatile var kx = 0f; @Volatile var ky = 0f
-        /** Bumped on every touch change (UI thread); the Compose ring redraws only when this changes. */
-        val version = androidx.compose.runtime.mutableIntStateOf(0)
-    }
-    val joystick = Joystick()
-    /** True once the first restaurant frame is on screen (UI thread state for the entry curtain). */
-    val firstFrame = androidx.compose.runtime.mutableStateOf(false)
-    private val radius = resources.displayMetrics.density * 56f
-    private var pointerId = -1
+    override var session: GameSession?
+        get() = game.session
+        set(v) { game.session = v }
 
     init {
         setEGLContextClientVersion(3)
@@ -39,38 +37,12 @@ class GameSurfaceView(context: Context, quality: Quality) : GLSurfaceView(contex
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
+    override fun resumeHost() = onResume()
+    override fun pauseHost() = onPause()
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        val s = game.session
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                pointerId = e.getPointerId(0)
-                joystick.active = true; joystick.ox = e.x; joystick.oy = e.y; joystick.kx = e.x; joystick.ky = e.y
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val i = e.findPointerIndex(pointerId)
-                if (i >= 0) {
-                    var dx = e.getX(i) - joystick.ox; var dy = e.getY(i) - joystick.oy
-                    val d = hypot(dx, dy)
-                    if (d > radius * 1.6f) {
-                        // drag the base along so the stick never feels "stuck"
-                        val k = (d - radius * 1.6f) / d
-                        joystick.ox += dx * k; joystick.oy += dy * k
-                        dx = e.getX(i) - joystick.ox; dy = e.getY(i) - joystick.oy
-                    }
-                    joystick.kx = e.getX(i); joystick.ky = e.getY(i)
-                    val dd = hypot(dx, dy)
-                    val mag = if (dd < radius * 0.12f) 0f else min(1f, dd / radius)
-                    if (s != null) { s.joyX = if (dd > 0f) dx / dd * mag else 0f; s.joyY = if (dd > 0f) dy / dd * mag else 0f }
-                }
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                joystick.active = false
-                pointerId = -1
-                if (s != null) { s.joyX = 0f; s.joyY = 0f }
-            }
-        }
-        joystick.version.intValue++
+        touch.onTouch(e, game.session)
         return true
     }
 

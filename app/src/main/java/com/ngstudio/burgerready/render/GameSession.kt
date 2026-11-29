@@ -128,4 +128,6 @@ class GameSession(
     /** Debug builds only: 1 = build everything except EXPAND, 2 = +cash, 3 = finish the restaurant (incl. EXPAND). */
     @Volatile var debugAction = 0
     var cameraSnapped = false
+    /** First visit: the camera starts at the previous restaurant and glides along the street to this one. */
+    @Volatile var intro = false
 }

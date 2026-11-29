@@ -246,9 +246,11 @@ fun StoresTab(openDialog: (HomeDialog) -> Unit) {
                 val pending = App.repo.totalPendingIncome()
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.9f)).border(2.dp, BV.Cocoa, RoundedCornerShape(16.dp)).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Idle income", style = Type.Heading.copy(fontSize = 17.sp))
-                        Text("${formatNum(d.stores.keys.sumOf { App.repo.incomeRate(it) }.toLong())} Bucks/hour · up to ${Stores.INCOME_CAP_HOURS.toInt()}\u00A0h", style = Type.Small)
+                        // two short lines: one long line ran under the COLLECT button on 360 dp screens
+                        Text("${formatNum(d.stores.keys.sumOf { App.repo.incomeRate(it) }.toLong())} Bucks/hour", style = Type.Small, maxLines = 1)
+                        Text("up to ${Stores.INCOME_CAP_HOURS.toInt()}\u00A0h saved", style = Type.Small, maxLines = 1)
                     }
                     GameButton("COLLECT ${formatNum(pending)}", Modifier.width(160.dp), enabled = pending > 0, height = 46.dp, textSize = 15.sp, sound = "coin_cascade") {
                         val amt = App.repo.collectIncome(); if (amt > 0) openDialog(HomeDialog.Reward("INCOME!", amt, 0))

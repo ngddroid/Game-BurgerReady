@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,6 +183,11 @@ fun StoryScene(beat: Beat, header: String, onDone: () -> Unit) {
             OutlinedText(beat.title, size = 30.sp, color = BV.Cream, stroke = 2.dp, align = TextAlign.Center)
         }
         DialogueCard(beat, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 26.dp), autoAdvance = false, onDone = onDone)
+        // always skippable: the whole scene stays readable in the Bun Street book
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp).clip(RoundedCornerShape(18.dp))
+            .background(Color(0x66000000)).clickable { App.sfx("ui_tap"); onDone() }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+            Text("SKIP ›", style = Type.Button.copy(fontSize = 15.sp, color = BV.Cream))
+        }
     }
 }
 
@@ -203,7 +209,7 @@ private fun readable(b: Beat, d: SaveData): Boolean {
     return d.isComplete(id) && b.trigger != Trigger.FINALE
 }
 
-/** The Voyage Book: Hazel's twelve pages, their stamps and gold stars, the cast, and every story beat to re-read. */
+/** The Bun Street book: every lot (lit or still gray), gold stars, the crew, and every story beat to re-read. */
 @Composable
 fun VoyageBookScreen(onBack: () -> Unit) {
     val d = App.repo.state.value
@@ -212,16 +218,16 @@ fun VoyageBookScreen(onBack: () -> Unit) {
     val metSpeakers = remember(d.story) {
         Story.BEATS.filter { readable(it, d) }.flatMap { b -> b.lines.map { it.who } }.toSet() + Speaker.PATTY
     }
-    ScreenFrame("VOYAGE BOOK", onBack, color = BV.Mustard, dark = BV.MustardDark) {
+    ScreenFrame("BUN STREET", onBack, color = BV.Mustard, dark = BV.MustardDark) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 val stamped = Stores.ALL.count { d.isComplete(it.id) }
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("Hazel's twelve pages", style = Type.Heading)
-                    Text("Fill every page, and send a postcard from each one.", style = Type.Small)
+                    Text("Lights on, Bun Street", style = Type.Heading)
+                    Text("Win every lot back from GrayBox and turn its lights on.", style = Type.Small)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Pages stamped", style = Type.Body, modifier = Modifier.weight(1f)); Text("$stamped / ${Restaurants.CLASSIC}", style = Type.Body)
+                        Text("Lots lit", style = Type.Body, modifier = Modifier.weight(1f)); Text("$stamped / ${Restaurants.CLASSIC}", style = Type.Body)
                     }
                     ProgressBar3D(stamped.toFloat() / Restaurants.CLASSIC, Modifier.fillMaxWidth().padding(vertical = 4.dp), color = BV.Tomato, height = 14.dp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,7 +253,7 @@ fun VoyageBookScreen(onBack: () -> Unit) {
                 }
             }
             Story.beat("prologue")?.takeIf { it.id in d.story }?.let { pro ->
-                item { PageCard(-1, "Prologue", "Hazel's old book", null, 0, listOf(pro), open == -1) { open = if (open == -1) -99 else -1 } }
+                item { PageCard(-1, "Prologue", "The street goes dark", null, 0, listOf(pro), open == -1) { open = if (open == -1) -99 else -1 } }
             }
             items(Stores.ALL.size) { i ->
                 val s = Stores.ALL[i]
@@ -256,14 +262,14 @@ fun VoyageBookScreen(onBack: () -> Unit) {
                 val built = d.progressOf(s.id).builtCount(cfg)
                 val status = when {
                     !opened -> null
-                    d.isComplete(s.id) -> "STAMPED"
+                    d.isComplete(s.id) -> "LIT"
                     else -> "Building $built / ${cfg.buildPads}"
                 }
                 val beats = if (opened) Story.beatsFor(i).filter { readable(it, d) } else emptyList()
-                PageCard(i, if (opened) s.name else "???", if (opened) s.perk else "A page still unwritten", status, if (d.isComplete(s.id)) d.goldOf(s.id) or 8 else 0, beats, open == i) { open = if (open == i) -99 else i }
+                PageCard(i, if (opened) s.name else "???", if (opened) s.perk else "Still a gray lot", status, if (d.isComplete(s.id)) d.goldOf(s.id) or 8 else 0, beats, open == i) { open = if (open == i) -99 else i }
             }
             val golden = listOf("s11_finale", "golden_tour", "golden_book").mapNotNull { Story.beat(it) }.filter { it.id in d.story }
-            if (golden.isNotEmpty()) item { PageCard(12, "The Golden Book", "Every page blank, until now", "${d.goldTotal()} / ${GoldStars.TOTAL} gold", 0, golden, open == 12) { open = if (open == 12) -99 else 12 } }
+            if (golden.isNotEmpty()) item { PageCard(12, "The Golden Guide", "Gold stars for every lot", "${d.goldTotal()} / ${GoldStars.TOTAL} gold", 0, golden, open == 12) { open = if (open == 12) -99 else 12 } }
             // ---- part two: the World Tour, one page per region (docs/WORLD_TOUR_DESIGN.md §6)
             if (App.repo.worldTourOpen()) {
                 item { Ribbon("THE WORLD TOUR", Modifier.fillMaxWidth().padding(top = 6.dp), color = BV.Teal, dark = BV.TealDark, size = 20.sp) }
@@ -297,13 +303,13 @@ private fun PageCard(index: Int, name: String, sub: String, status: String?, gol
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (index in 0 until Restaurants.CLASSIC) "PAGE ${index + 1}" else if (index == 12) "EPILOGUE" else "BEFORE PAGE 1", style = Type.Small.copy(fontSize = 10.sp, letterSpacing = 1.5.sp, color = BV.TealDark))
+                Text(if (index in 0 until Restaurants.CLASSIC) "LOT ${index + 1}" else if (index == 12) "EPILOGUE" else "BEFORE LOT 1", style = Type.Small.copy(fontSize = 10.sp, letterSpacing = 1.5.sp, color = BV.TealDark))
                 Text(name, style = Type.Heading.copy(fontSize = 18.sp), maxLines = 1)
                 Text(sub, style = Type.Small, maxLines = 1)
                 if ((gold and 8) != 0) Row(Modifier.padding(top = 2.dp)) { GoldStarsRow(gold and 7, 16.dp) }
             }
             if (status != null) {
-                val stamped = status == "STAMPED"
+                val stamped = status == "LIT"
                 Box(Modifier.graphicsLayer { rotationZ = if (stamped) -8f else 0f }.clip(RoundedCornerShape(8.dp))
                     .border(2.dp, if (stamped) BV.Tomato else BV.CocoaSoft, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                     Text(status, style = Type.Small.copy(fontSize = 10.sp, color = if (stamped) BV.Tomato else BV.CocoaSoft))
@@ -315,7 +321,7 @@ private fun PageCard(index: Int, name: String, sub: String, status: String?, gol
             if (!expanded) Text("${beats.size} ${if (beats.size == 1) "story" else "stories"} · tap to read", style = Type.Small.copy(color = BV.TealDark))
             else {
                 // the page's illustration: a postcard from the restaurant, postmarked once the page is stamped
-                if (index in 0 until Restaurants.CLASSIC) Postcard(index, stamped = status == "STAMPED", Modifier.padding(top = 4.dp, bottom = 2.dp))
+                if (index in 0 until Restaurants.CLASSIC) Postcard(index, stamped = status == "LIT", Modifier.padding(top = 4.dp, bottom = 2.dp))
                 beats.forEach { b -> Transcript(b) }
             }
         }
@@ -342,7 +348,7 @@ private fun RegionPage(r: Int, d: SaveData, beats: List<Beat>, expanded: Boolean
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(when (r) { -1 -> "THE GOLDEN BOOK"; -2 -> "THE LAST POSTCARD"; else -> "REGION ${r + 1}" }, style = Type.Small.copy(fontSize = 10.sp, letterSpacing = 1.5.sp, color = BV.TealDark))
+                Text(when (r) { -1 -> "THE WORLD MAP"; -2 -> "THE LAST LOT"; else -> "REGION ${r + 1}" }, style = Type.Small.copy(fontSize = 10.sp, letterSpacing = 1.5.sp, color = BV.TealDark))
                 Text(when { r == -1 -> "The World Tour"; r == -2 -> "Every region visited"; unlocked -> reg!!.name; else -> "???" }, style = Type.Heading.copy(fontSize = 18.sp), maxLines = 1)
                 if (reg != null) Text(if (unlocked) reg.blurb else "A region still ahead", style = Type.Small, maxLines = 1)
             }
@@ -350,7 +356,7 @@ private fun RegionPage(r: Int, d: SaveData, beats: List<Beat>, expanded: Boolean
                 val stamped = done == com.ngstudio.burgerready.game.Tour.PER_REGION
                 Box(Modifier.graphicsLayer { rotationZ = if (stamped) -8f else 0f }.clip(RoundedCornerShape(8.dp))
                     .border(2.dp, if (stamped) BV.Tomato else BV.CocoaSoft, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                    Text(if (stamped) "STAMPED" else "$done / ${com.ngstudio.burgerready.game.Tour.PER_REGION}", style = Type.Small.copy(fontSize = 10.sp, color = if (stamped) BV.Tomato else BV.CocoaSoft))
+                    Text(if (stamped) "LIT" else "$done / ${com.ngstudio.burgerready.game.Tour.PER_REGION}", style = Type.Small.copy(fontSize = 10.sp, color = if (stamped) BV.Tomato else BV.CocoaSoft))
                 }
             }
         }
@@ -429,7 +435,7 @@ private fun Postcard(index: Int, stamped: Boolean, modifier: Modifier = Modifier
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("BUN", style = Type.Small.copy(color = BV.Tomato.copy(alpha = 0.85f), fontSize = 8.sp, letterSpacing = 1.sp, lineHeight = 9.sp))
-                        Text("VOYAGE", style = Type.Small.copy(color = BV.Tomato.copy(alpha = 0.85f), fontSize = 8.sp, letterSpacing = 0.5.sp, lineHeight = 9.sp))
+                        Text("STREET", style = Type.Small.copy(color = BV.Tomato.copy(alpha = 0.85f), fontSize = 8.sp, letterSpacing = 0.5.sp, lineHeight = 9.sp))
                     }
                 }
             }

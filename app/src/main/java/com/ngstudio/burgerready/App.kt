@@ -53,6 +53,13 @@ class App : Application() {
             audio.applyVolumes()
         }
 
+        /** HD and Ultra draw gameplay with Godot; Classic (LOW) keeps the original GLES3 engine. */
+        fun useGodot(context: Context): Boolean =
+            quality(context) != Quality.LOW && !("classic" in com.ngstudio.burgerready.render.godot.GodotRuntime.debugArgs(context))
+
+        /** Godot tier: 1 = HD, 2 = Ultra (godot/main.gd). Ultra only when chosen: Auto stays on HD (GPU power is unknown). */
+        fun godotTier(@Suppress("UNUSED_PARAMETER") context: Context): Int = if (repo.data.quality == "high") 2 else 1
+
         /** Auto quality from RAM / GPU class; Settings can override. */
         fun quality(context: Context): Quality {
             return when (repo.data.quality) {

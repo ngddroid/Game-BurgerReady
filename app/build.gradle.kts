@@ -17,6 +17,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Godot's native engine ships for phones only (keeps the APK small); x86 devices use the classic engine.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -33,6 +35,7 @@ android {
             optimization {
                 enable = true
             }
+            proguardFiles("proguard-godot.pro")
         }
     }
     compileOptions {
@@ -44,7 +47,11 @@ android {
         buildConfig = true
     }
     androidResources {
-        noCompress += listOf("bvm", "wav")
+        noCompress += listOf("bvm", "wav", "pck")
+    }
+    packaging {
+        // Godot's engine library is ~71 MB per ABI uncompressed; compressed in the APK it is ~24 MB.
+        jniLibs { useLegacyPackaging = true }
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -61,6 +68,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
+    // Godot 4.7.2 draws gameplay (docs/GODOT_UPGRADE_PLAN.md)
+    implementation(libs.godot.lib)
     testImplementation(libs.org.json)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

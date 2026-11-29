@@ -275,6 +275,12 @@ class World(
     var cashierPresent = false; private set
     var driveCashierPresent = false; private set
 
+    /**
+     * The dish this restaurant brings that the previous one did not (its featured new machine), or null for the first.
+     * Story only (Story.cues → Dot's delivery); the simulation never reads it.
+     */
+    val featuredItem: Item? = Restaurants.previousMenu(cfg.index)?.let { prev -> cfg.menu.firstOrNull { it !in prev } }
+
     val capacity get() = stats.capacity
     val builtCount get() = pads.count { it.done && it.spec.kind != PadKind.EXPAND }
     /** Early in the very first restaurant nobody walks out, so new players can learn in peace. */

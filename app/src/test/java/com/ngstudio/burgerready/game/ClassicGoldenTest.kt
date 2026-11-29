@@ -70,12 +70,15 @@ class ClassicGoldenTest {
     }
 
     companion object {
-        /** Recorded 2026-11-28 on top of round 4, before any World Tour change. */
+        /**
+         * Re-recorded 2026-11-28 for the owner-approved carry-over change (docs/GODOT_UPGRADE_PLAN.md §3–4): machines of
+         * the previous restaurant are free, and restaurants 7–12 serve one new item each. (First recorded on round 4.)
+         */
         val GOLDEN = mapOf(
-            "configs" to "b50673ed6f089e71b8207e2aea2479f2d644388865ef75f9c459534fc882bf4c",
+            "configs" to "fc7eb7281154742cd77f02aff0b7e7ef2b2bca5d10f85000a30d9d0b6cef5fc3",
             "layouts" to "ea6501817f21f9514bec8e1910ee3be0d8fe59329e96328380f79ed141f1624f",
             "stores" to "9efb571e87ec88704447cb7c0aca59591450f99034fa3312c7c5d033ea7b9d80",
-            "sim" to "3632e90759be6f329214351fdd9b12686ffa5dcfcc604677a110a2d1e539c4d3",
+            "sim" to "e1b0e939aa608d75b5773508d16a67e2e7651a3a3e7f5b49079b9c574a84499b",
         )
     }
 }

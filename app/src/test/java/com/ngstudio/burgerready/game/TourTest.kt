@@ -59,7 +59,8 @@ class TourTest {
             val tag = "${cfg.storeId} (#$g)"
             cfg.pads.forEachIndexed { k, p -> assertEquals("$tag pad ids are plan positions", k, p.id) }
             assertEquals("$tag first grill is free", 0L, cfg.pads[0].cost)
-            for (p in cfg.pads.drop(1)) assertTrue("$tag pad ${p.id} cost ${p.cost}", p.cost in 1..maxCost)
+            // carried machines (the last restaurant's menu) are free; everything else costs money (CarryOverTest checks which)
+            for (p in cfg.pads.drop(1)) assertTrue("$tag pad ${p.id} cost ${p.cost}", p.cost in 1..maxCost || (p.cost == 0L && p.kind == PadKind.BUILD_STATION))
             assertEquals("$tag NEW RESTAURANT pad", g < Restaurants.TOTAL - 1, cfg.expandPad != null)
             cfg.pads.dropLast(1).forEach { assertTrue(it.kind != PadKind.EXPAND) }
             assertTrue("$tag has a cashier", cfg.pads.any { it.kind == PadKind.HIRE && it.ref == 0 })

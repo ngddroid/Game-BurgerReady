@@ -48,6 +48,9 @@ class Camera {
 
     fun setBounds(x0: Float, x1: Float, z0: Float, z1: Float) { minX = x0; maxX = x1; minZ = z0; maxZ = z1 }
 
+    /** Drops pans, shakes and punches (a new restaurant starts; the Godot back end keeps one camera for all). */
+    fun resetMotion() { focusTime = 0f; focusHold = 0f; slowT = 0f; shake = 0f; zoomPunch = 0f; lookAheadX = 0f; lookAheadZ = 0f }
+
     fun snapTo(x: Float, z: Float) {
         val cx = x.coerceIn(minX, maxX).coerceIn(x - 1.9f, x + 1.9f); val cz = z.coerceIn(minZ, maxZ).coerceIn(z - 2.9f, z + 5.6f)
         targetX = cx; targetZ = cz; goalX = x; goalZ = z
@@ -59,6 +62,15 @@ class Camera {
         lookAheadX += (vx * 0.35f - lookAheadX) * 0.05f
         lookAheadZ += (vz * 0.35f - lookAheadZ) * 0.05f
     }
+
+    /** Seconds of slow, cinematic smoothing left: long pans along the street glide instead of jumping. */
+    private var slowT = 0f
+    private var slowRate = 2.2f
+    /** Glide slowly for [seconds] ([rate] = smoothing per second; the normal follow is 6.5). */
+    fun slow(seconds: Float, rate: Float = 2.2f) { slowT = maxOf(slowT, seconds); slowRate = rate }
+
+    /** Puts the view somewhere else (outside the bounds too); the camera then glides back to what it follows. */
+    fun placeAt(x: Float, z: Float) { targetX = x; targetZ = z; rebuild() }
 
     fun focus(x: Float, z: Float, hold: Float = 1.2f) {
         focusX = x; focusZ = z; focusHold = hold; focusTime = hold + 0.6f
@@ -81,7 +93,8 @@ class Camera {
             gx += (focusX - gx) * e
             gz += (focusZ - gz) * e
         }
-        val a = 1f - exp(-dt * 6.5f)
+        val a = 1f - exp(-dt * (if (slowT > 0f) slowRate else 6.5f))
+        if (slowT > 0f) slowT -= dt
         targetX += (gx - targetX) * a
         targetZ += (gz - targetZ) * a
         shakeT += dt

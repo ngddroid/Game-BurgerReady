@@ -685,12 +685,15 @@ def build_icon(iid):
 # ---------------------------------------------------------------------------
 # 4. Food cards
 # ---------------------------------------------------------------------------
-FOODS = ["burger", "fries", "soda", "cheese", "double", "shake", "veggie"]
+FOODS = ["burger", "fries", "soda", "cheese", "double", "shake", "veggie"] + food.NEW_FOODS
+# Turntable angle per card (tall cups turn their straw/garnish toward the camera).
+CARD_ROTZ = {"fries": -20, "soda": -20, "shake": -20, "boba": -20, "smoothie": -20, "cone": -20, "cotton": -20,
+             "coffee": -20, "popcorn": -20}
 
 
 def build_food(fid):
     B.reset_scene()
-    o = place(getattr(food, "build_" + fid), (0, 0, 0), rotz=(-20 if fid in ("fries", "soda", "shake") else 0))
+    o = place(getattr(food, "build_" + fid), (0, 0, 0), rotz=CARD_ROTZ.get(fid, 0))
     remap(o, tint="#F2542D")
     finalize_and_render(os.path.join(UI_DIR, "card_food_%s.png" % fid), (256, 256), yaw=28, pitch=26, margin=1.15,
                         ao_dist=0.08, ao_strength=0.6, samples=96, world=0.5)

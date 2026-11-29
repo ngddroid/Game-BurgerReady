@@ -38,11 +38,24 @@ for n in ("burger", "cheese", "double", "veggie", "fries", "soda", "shake", "tra
           "fries": (0.20, 0.14), "soda": (0.14, 0.14), "shake": (0.14, 0.14), "tray": (0.36, 0.26),
           "bag": (0.24, 0.16), "coin": (0.16, 0.16), "gem": (0.14, 0.14), "patty_raw": (0.24, 0.24)}[n]
     add("food_" + n, 700, ["item"], ["top"], fp, tint=(n == "soda"), kind="food")
+add("food_cash", 400, ["item"], ["top"], (0.22, 0.11), kind="food")
+# §4 World Tour menu items (one per new machine)
+NEW_FOODS = {"boba": (0.14, 0.14), "smoothie": (0.14, 0.14), "nuggets": (0.20, 0.18), "cone": (0.13, 0.13),
+             "fish": (0.36, 0.32), "cotton": (0.21, 0.21), "hotdog": (0.28, 0.13), "coffee": (0.13, 0.13),
+             "donut": (0.20, 0.20), "popcorn": (0.16, 0.16), "pancakes": (0.25, 0.25), "rings": (0.22, 0.14)}
+for n, fp in NEW_FOODS.items():
+    add("food_" + n, 700, ["item"], ["top"], fp, kind="food")
 # §5 stations & furniture
 add("st_grill", 4000, anchors=["out", "cook", "smoke"], fp=(1.4, 1.0))
 add("st_fryer", 3500, anchors=["out", "smoke"], fp=(1.0, 1.0))
 add("st_soda", 3500, anchors=["out"], fp=(1.0, 0.8))
 add("st_shake", 3500, parts=["root", "spinner"], anchors=["out", "spin"], fp=(1.0, 0.8))
+# §5 World Tour machines: tint-masked trim belt required
+NEW_MACHINES = {"st_teabar": (1.0, 0.8), "st_juicer": (1.0, 0.8), "st_nuggets": (1.0, 1.0), "st_softserve": (1.0, 0.8),
+                "st_fishfryer": (1.0, 1.0), "st_spinner": (1.0, 0.8), "st_roller": (1.0, 0.8), "st_coffee": (1.0, 0.8),
+                "st_donut": (1.0, 1.0), "st_popcorn": (1.0, 0.8), "st_griddle": (1.0, 0.8), "st_ringfryer": (1.0, 0.9)}
+for n, fp in NEW_MACHINES.items():
+    add(n, 3500, anchors=["out", "smoke"], fp=fp, tint=True)
 add("counter", 4000, anchors=["register", "cashier", "rack0", "rack1", "rack2", "rack3", "queue"], fp=(2.4, 0.9),
     tint=True)
 add("drive_window", 3000, anchors=["rack0", "rack1", "cashier", "car"], fp=(1.6, 1.2), tint=True)
@@ -94,11 +107,15 @@ STORES = {"wagon": ["truck", "balloon_stand", "picnic_table"], "seaside": ["surf
 for st, props in STORES.items():
     for p in props:
         add("store_%s_%s" % (st, p), 1500, tint=(st == "wagon" and p == "truck"))
+# §7b World Tour region props (regions.py): <= 1,500 tris, one part `root`; footprint/height vary per prop
+for _f in sorted(os.listdir(MODELS)):
+    if _f.startswith("region_") and _f.endswith(".bvm"):
+        add(_f[:-4], 1500, kind="region")
 
 # Contract items that must carry emissive vertices (bvlib writes emission into the 4th normal byte).
 EMISSIVE = {"lamp_street", "lamp_floor", "neon_burger", "store_diner_jukebox", "store_lodge_fireplace",
             "store_rooftop_string_lights", "store_tokyo_lantern", "store_tokyo_vending_machine",
-            "store_jungle_tiki_torch", "store_volcano_lava_rock", "store_space_console"}
+            "store_jungle_tiki_torch", "store_volcano_lava_rock", "store_space_console", "st_nuggets"}
 
 TOL = 0.025  # metres of slack on footprints (handles, bevel bulges)
 
@@ -203,7 +220,7 @@ def check(name):
     else:
         if min(ys) < -0.005:
             errs.append("geometry below the floor (min y %.3f)" % min(ys))
-        if min(ys) > 0.02 and not name.startswith("store_") and name != "cloud":
+        if min(ys) > 0.02 and not name.startswith(("store_", "region_")) and name != "cloud":
             errs.append("model floats (min y %.3f)" % min(ys))
     if name.startswith("food_") and "top" in anchors:
         if anchors["top"][1] <= 0.0:

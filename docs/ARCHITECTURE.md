@@ -162,7 +162,28 @@ See §12 for the data. At runtime:
   - A* (octile heuristic) + string-pulling.
   - Customers, staff, the raccoon, the bot and the tutorial guide arrows all use it.
 
-## 6. Rendering (`engine/`, `render/WorldView.kt`)
+## 6. Rendering (`engine/`, `render/WorldView.kt`, `render/godot/`, `godot/`)
+
+Two back ends draw the same scene (docs/GODOT_UPGRADE_PLAN.md):
+
+| | Classic (Settings → Classic) | Godot (Settings → HD / Ultra, the default) |
+|---|---|---|
+| View | `render/GameSurfaceView` (GLSurfaceView, one per visit) | Godot 4.7.2's render view, started once per process (`GodotRuntime`), in a layer **behind** the Compose UI (MainActivity); the game screen and AppRoot are transparent over it |
+| Thread | GL thread | Godot's main loop (Android render thread) |
+| Frame | `GameRenderer.onDrawFrame` | `godot/main.gd _process` → `BunVoyage.frame(delta)` (one JNI call) |
+| Draws into | `engine/Renderer` (GLES3 toon) | `render/godot/GodotSink` → one float array → MultiMeshes via RenderingServer, Godot lights, soft shadows, glow, GPU particles |
+
+Shared by both, unchanged in behaviour: `render/GameLoop` (fixed-step `World.update`, events → FX/camera, lighting, weather, HUD/snapshot publishing) and `render/WorldView` (the scene). They talk to the GPU only through `engine/DrawSink` (`draw(mesh, matrix, tint…)`, `sprite(…)`).
+
+### 6.2 The Godot back end
+- **Start:** `GodotRuntime.prewarm` 1.5 s after Home appears (or `start` on the first restaurant): `Godot.initEngine` with `--main-pack res://godot/bunvoyage.pck --audio-driver Dummy --rendering-method mobile` (release Godot only accepts a pack inside the APK's assets), plugin `BunVoyageBridge` (singleton `BunVoyage`). `main.gd` uploads every model part (`MeshEncoder`: Godot Variant blobs), the sprite atlas, bakes the food icons (`icon_baker.gd`, cached in `user://` per install), calls `BunVoyage.ready()`, and the engine pauses until a restaurant wants frames. Never quit: Godot is one per process.
+- **Visits:** each `GameScreen` holds a `GodotGameHost` (an invisible touch view for the joystick). `want(true/false)` is counted, and a host clears only its own session: on LET'S GO the next screen starts before the old one is disposed.
+- **Frame layout:** header (camera basis, lighting), batch table (mesh id, flags, count, capacity, offset, bounds), GPU FX bursts, 3D sprites (ground decals, particles), native-resolution 2D billboards (text, bubbles, icons: projected in Kotlin, drawn on Godot's canvas so they stay sharp at any 3D scale), instance data. Offsets: `GodotSink.H_*` = `main.gd H_*`.
+- **Shaders:** `godot/shaders/toon_common.gdshaderinc` (the toon look on Godot's lighting; colours converted per vertex), `outline`, `sprite`, `sprite2d`. Night stores get glow; dynamic resolution keeps HD near 60 fps where the GPU allows.
+- **Fallback:** no ARM ABI, missing pack, or a failed start → the classic engine for the rest of the process.
+
+### 6.3 The street
+`render/Street.kt` + `WorldView.drawNeighbours`: the previous restaurant (finished) stands on the left of the street, the next lot (ghost walls, NEXT sign) on the right past the drive-thru lane. Buying NEW RESTAURANT pans the camera there (`GameLoop`, triggered by `World.expanded`) and the new restaurant rises with the machines that will be waiting; the completion card follows ~3.6 s later. A first visit starts the camera at the previous restaurant and glides over (`GameSession.intro`). Scenery only: the simulation never sees the neighbours.
 
 ### Models (`.bvm`)
 - The format is documented at the top of `tools/blender/bvlib.py`.
@@ -245,25 +266,27 @@ See §12 for the data. At runtime:
 
 Release builds run whole-app R8 optimization. **Don't add `packageScope`** to `optimization {}`: the template's `packageScope` caused a start-up `IllegalAccessError` crash.
 
-## 12. Story and the Golden Tour (`game/Story.kt`, `game/GoldStars.kt`, `ui/screens/StoryUi.kt`)
-The script and the reasons behind it are in [STORY_SCRIPT.md](STORY_SCRIPT.md); the market case is in [GAP_ANALYSIS.md](GAP_ANALYSIS.md).
+## 12. Story: "Lights On, Bun Street" (`game/Story.kt`, `game/TourStory.kt`, `ui/screens/StoryUi.kt`)
+The script, the market research behind it and the rules are in [STORY_SCRIPT.md](STORY_SCRIPT.md). Bun Street, a food
+street around the world, went dark when GrayBox's kiosks bought every lot; each finished restaurant lights a lot again.
+The story explains the mechanics: the dark next lot is GrayBox's (a gray kiosk stands there), the crew carries the
+kitchen, Dot delivers each new machine, Scraps is the raccoon trouble, Clementine's Golden Guide gives the gold stars.
 
 | Piece | What it does |
 |---|---|
 | `Speaker` | The six-character cast: display name, role, portrait asset (`cast_*`, or `skin_patty`), fallback (`card_guest_<species>`), name-tag colour |
 | `Beat` / `Line` | One beat = id (saved, never rename), restaurant index (−1 = not tied to one), `Trigger`, title, lines, optional `Cue` |
-| `Trigger` | `ARRIVE`, `CUE` (milestone), `COMPLETE` (EXPAND bought), `FINALE` (last restaurant fully built), `POSTGAME`, `PROLOGUE` (Home, older saves), `GOLD_INTRO` (first visit to a finished restaurant), `EPILOGUE` (36 gold stars) |
-| `Cue` | Milestone bits read from a running `World` by `Story.cues(w)`: first table, any hire, drive-thru, rush, critic or VIP in the queue, raccoon or grease fire active, combo ≥ ×2, half built, fully built. Read-only and allocation-free; it never changes the simulation, so pacing and determinism are untouched |
-| `Story.next` | Picks the beat to show: arrival first; the finale outranks pending milestone beats; milestone beats in any order once their cue appears; nothing for a restaurant that was already finished on entry |
-| `Story.tutorialTip` | The Bun Wagon tutorial tips, in Hazel's voice (replaces the old `TutorialTips`) |
-| `GoldStars` | 3 challenges per restaurant (serve N, a restaurant-specific one, one-visit revenue), `met(index, VisitStats)` → bitmask. Targets were calibrated on the expert bot (`GoldCalibrationTest`, manual) |
-| `DialogueCard`, `StoryScene` | Speech cards: portrait (Patty on the right), name tag, typewriter text, deliberate tap to finish/continue, auto-advance (≈2.3–4.5 s per bubble). `compact` = the in-game size. Scenes put the title on a plate and take Back as "wait" (it no longer closes the app mid-scene) |
-| `VoyageBookScreen` | Play tab → **Voyage**. Shows a beat if it was seen, or if its restaurant is finished (so saves from before the story can read the old pages). An opened page shows a **postcard** (store art, stamp with the page number, a postmark once stamped). The Voyage button shows a badge when a page was stamped since the book was last opened (`SaveData.voyageSeen`) |
+| `Trigger` | `ARRIVE`, `CUE` (milestone), `COMPLETE` (EXPAND bought), `FINALE` (last classic restaurant fully built), `POSTGAME`, `PROLOGUE` (Home, older saves), `GOLD_INTRO` (first visit to a finished restaurant), `EPILOGUE` (36 gold stars) |
+| `Cue` | Milestone bits read from a running `World` by `Story.cues(w)`: first table, any hire, drive-thru, rush, critic or VIP in the queue, raccoon or grease fire active, combo ≥ ×2, half built, fully built, and **NEWDISH**: the restaurant's featured new machine (`World.featuredItem`) is built. Read-only and allocation-free |
+| `Story.next` | Arrival first; the finale outranks pending milestone beats; milestone beats in any order once their cue appears; in tour restaurants, Dot's templated delivery (`Story.tourDelivery`, id `t_<store id>_new`, lines from `TourStory` pools picked with an `Rng` seeded by the restaurant) |
+| `Story.tutorialTip` | The Bun Wagon tutorial tips in Hazel's voice, beside the arrows |
+| `GoldStars` | 3 challenges per classic restaurant (the Golden Guide) |
+| `DialogueCard`, `StoryScene` | Speech cards: compact at the top of the HUD while playing (never pauses); scenes at natural stops (completion, district arrival, finales) with a **SKIP** button |
+| `VoyageBookScreen` | Play tab → **Street**: the Bun Street book: lots lit, gold stars, the crew, and every seen beat to re-read; part two lists the World Tour districts |
 
-**Tests:**
-- `StoryTest`: catalogue structure, line length (≤ 72 characters, ≤ 2 sentences), trigger order, cue mask, and every mid-beat cue being reachable by the bot.
-- `GoldStarsTest`: three goals each; the expert bot earns all 36 stars within 8 minutes per restaurant (3.4–5.3 min today).
-- `SaveDataJsonTest`: `story`/`gold` round trip; a pre-round-3 save still loads.
+**Tests:** `StoryTest` (structure, ≤ 72 characters and ≤ 2 sentences per line, trigger order, cue mask, every milestone
+cue reachable by the bot incl. NEWDISH, templated tour deliveries short, stable and firing), `GoldStarsTest`,
+`SaveDataJsonTest`.
 
 ## 13. The World Tour (`game/Tour.kt`, `game/TourRegions.kt`, `game/TourStory.kt`, `ui/screens/WorldTourUi.kt`)
 500 restaurants in 25 regions × 20, appended after the classic 12 ([WORLD_TOUR_DESIGN.md](WORLD_TOUR_DESIGN.md)). **The classic restaurants never change**: `ClassicGoldenTest` fingerprints their configs, layouts 1–8, store data, stats and a 4-minute simulation of each.

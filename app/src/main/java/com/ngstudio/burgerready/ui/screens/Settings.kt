@@ -124,7 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, onLegal: (String) -> Unit, onReplayTutori
                     GameButton("HOW TO PLAY", Modifier.fillMaxWidth(), color = BV.Teal, dark = BV.TealDark, height = 48.dp, textSize = 18.sp) { onReplayTutorial() }
                     Spacer(Modifier.height(8.dp))
                     GameButton("SHARE THE GAME", Modifier.fillMaxWidth(), color = BV.Mustard, dark = BV.MustardDark, height = 48.dp, textSize = 18.sp) {
-                        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "I'm building a burger empire in Bun Voyage! 🍔 https://play.google.com/store/apps/details?id=${context.packageName}") }
+                        val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "I'm building a burger empire in Bun Voyage: Burger Tycoon! 🍔 https://play.google.com/store/apps/details?id=${context.packageName}") }
                         context.startActivity(Intent.createChooser(i, "Share"))
                     }
                     Spacer(Modifier.height(8.dp))
@@ -157,7 +157,7 @@ fun SettingsScreen(onBack: () -> Unit, onLegal: (String) -> Unit, onReplayTutori
                 Panel(Modifier.fillMaxWidth()) {
                     GameButton("RESET PROGRESS", Modifier.fillMaxWidth(), color = BV.Tomato, dark = BV.TomatoDark, height = 46.dp, textSize = 17.sp) { confirmReset = 1 }
                     Spacer(Modifier.height(10.dp))
-                    Text("Bun Voyage! v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.DEBUG) " · debug" else ""}", style = Type.Small, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    Text("Bun Voyage: Burger Tycoon v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.DEBUG) " · debug" else ""}", style = Type.Small, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     Text("Made with love, buns and code.", style = Type.Small, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }
             }

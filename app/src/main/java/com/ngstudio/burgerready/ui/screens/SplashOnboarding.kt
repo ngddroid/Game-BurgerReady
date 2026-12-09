@@ -62,7 +62,7 @@ import com.ngstudio.burgerready.ui.theme.Type
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Logo: "Bun Voyage!" with a tilted, outlined two-tone treatment. */
+/** Logo: "BUN VOYAGE!" with a "BURGER TYCOON" badge, tilted, outlined two-tone treatment. */
 @Composable
 fun Logo(modifier: Modifier = Modifier, scale: Float = 1f) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -122,7 +122,7 @@ private data class OnboardPage(val title: String, val body: String, val art: Str
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit, onLeave: (() -> Unit)? = null) {
     val pages = listOf(
-        OnboardPage("Welcome to\nBun Voyage!", "Meet Chef Patty, a corgi with an old food wagon and a big promise to keep.", "onboard_1", Color(0xFFFFD86B), Color(0xFFFF9A3C)),
+        OnboardPage("Welcome to\nBun Voyage: Burger Tycoon", "Meet Chef Patty, a corgi with an old food wagon and a big promise to keep.", "onboard_1", Color(0xFFFFD86B), Color(0xFFFF9A3C)),
         OnboardPage("Grill, Stack\n& Serve", "Grab burgers from the grill, stack them high and serve hungry guests before they lose patience!", "onboard_2", Color(0xFF8FE3D0), Color(0xFF1FA6B8)),
         OnboardPage("Build Your\nDream Diner", "Spend your cash on new stations, tables and helpers. Everything you build stays yours!", "onboard_3", Color(0xFFFFB4C8), Color(0xFFF2542D)),
         OnboardPage("Fill the\nVoyage Book", "Twelve restaurants, from the beach to outer space. Finish one to open the next. They all earn while you're away!", "onboard_4", Color(0xFFC9B8FF), Color(0xFF3D8BFF)),

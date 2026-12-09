@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "88274986029",
+    "project_id": "bun-voyage-burger-tycoon",
+    "storage_bucket": "bun-voyage-burger-tycoon.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:88274986029:android:3376087872efa9dcd644a4",
+        "android_client_info": {
+          "package_name": "com.ngstudio.burgerready"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbQOUBdbfNxgmFJbe8Z2IOFjtkFvjY5kI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

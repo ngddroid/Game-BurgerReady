@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -36,6 +38,13 @@ android {
                 enable = true
             }
             proguardFiles("proguard-godot.pro")
+            // Crashlytics keeps running in release (that's the point), but skip the build-time
+            // mapping-file upload for now: it needs network + a real Firebase app, and the
+            // release is still signed with the debug key. Turn on before publishing to get
+            // deobfuscated release stack traces.
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+            }
         }
     }
     compileOptions {
@@ -55,6 +64,15 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        // Firebase BOM 35.2.0 pulls Play Services libs compiled with a newer Kotlin
+        // (metadata 2.4.0) than this module's Kotlin 2.2.10. The APIs are compatible;
+        // allow consuming the newer metadata instead of failing the build.
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 }
 
@@ -78,4 +96,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
 }

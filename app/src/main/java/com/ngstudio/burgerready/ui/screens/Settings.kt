@@ -150,6 +150,11 @@ fun SettingsScreen(onBack: () -> Unit, onLegal: (String) -> Unit, onReplayTutori
                         GameButton("FINISH SHOP", Modifier.weight(1.4f), color = BV.Lilac, dark = Color(0xFF8E73E0), height = 42.dp, textSize = 14.sp) { App.repo.debugCompleteRestaurant() }
                         GameButton("+50K $", Modifier.weight(1f), color = BV.Lilac, dark = Color(0xFF8E73E0), height = 42.dp, textSize = 14.sp) { App.repo.update { it.copy(bucks = it.bucks + 50_000, gems = it.gems + 200) } }
                     }
+                    Spacer(Modifier.height(6.dp))
+                    // Debug-only: force an uncaught crash so Firebase Crashlytics reports it on next launch.
+                    GameButton("TEST CRASH (Crashlytics)", Modifier.fillMaxWidth(), color = BV.Tomato, dark = BV.TomatoDark, height = 42.dp, textSize = 14.sp) {
+                        throw RuntimeException("Test Crash — triggered from the debug Settings button")
+                    }
                     Text("Playing ${com.ngstudio.burgerready.game.Stores.byId(d.selectedStore).name} · ${d.stores.size} restaurant${if (d.stores.size == 1) "" else "s"} open", style = Type.Small)
                 }
             }

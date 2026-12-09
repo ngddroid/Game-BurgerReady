@@ -30,9 +30,11 @@ import com.ngstudio.burgerready.ui.screens.OnboardingScreen
 import com.ngstudio.burgerready.ui.screens.RecipeBookScreen
 import com.ngstudio.burgerready.ui.screens.SettingsScreen
 import com.ngstudio.burgerready.ui.screens.SplashScreen
+import com.ngstudio.burgerready.ui.screens.StudioIntroScreen
 import com.ngstudio.burgerready.ui.theme.BV
 
 sealed class Route {
+    data object StudioIntro : Route()
     data object Splash : Route()
     data object Onboarding : Route()
     data class Home(val tab: Int = 2) : Route()
@@ -46,7 +48,7 @@ sealed class Route {
 }
 
 class Navigator {
-    val stack = mutableStateListOf<Route>(Route.Splash)
+    val stack = mutableStateListOf<Route>(Route.StudioIntro)
     val current: Route get() = stack.last()
     fun push(r: Route) { stack.add(r) }
     fun replace(r: Route) { stack.removeAt(stack.size - 1); stack.add(r) }
@@ -61,7 +63,7 @@ fun AppRoot() {
     val route = nav.current
     var confirmExit by remember { mutableStateOf(false) }
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-    BackHandler(enabled = route !is Route.Home && route !is Route.Splash && route !is Route.Onboarding && route !is Route.Game) {
+    BackHandler(enabled = route !is Route.Home && route !is Route.StudioIntro && route !is Route.Splash && route !is Route.Onboarding && route !is Route.Game) {
         App.sfx("ui_back"); nav.back()
     }
     BackHandler(enabled = route is Route.Home && !confirmExit) { App.sfx("ui_popup"); confirmExit = true }
@@ -73,6 +75,7 @@ fun AppRoot() {
             label = "nav",
         ) { r ->
             when (r) {
+                Route.StudioIntro -> StudioIntroScreen { nav.replace(Route.Splash) }
                 Route.Splash -> SplashScreen {
                     if (App.repo.data.onboardingDone) nav.resetTo(Route.Home(2)) else nav.resetTo(Route.Onboarding)
                 }

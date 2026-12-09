@@ -1,9 +1,14 @@
 package com.ngstudio.burgerready
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -14,6 +19,8 @@ import com.ngstudio.burgerready.ui.AppRoot
 import com.ngstudio.burgerready.ui.theme.BunVoyageTheme
 
 class MainActivity : ComponentActivity() {
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -30,6 +37,13 @@ class MainActivity : ComponentActivity() {
         root.addView(ComposeView(this).apply { setContent { BunVoyageTheme { AppRoot() } } }, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         GodotRuntime.attach(this, godotLayer)
+
+        // Android 13+ needs an explicit opt-in before any local or push notification can show.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     override fun onResume() {

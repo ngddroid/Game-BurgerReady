@@ -22,6 +22,18 @@ class App : Application() {
         // parse the 3D models in the background, so entering a restaurant only uploads them to the GPU
         com.ngstudio.burgerready.engine.ModelData.preloadAsync(assets)
         ads = if (BuildConfig.DEBUG_AD_UNLOCK) DebugMockAds else NoAds
+        // Local daily reminders (10:00 / 19:00) and the push channel. Re-armed here on every launch.
+        com.ngstudio.burgerready.notify.Notify.ensureChannels(this)
+        com.ngstudio.burgerready.notify.ReminderScheduler.scheduleAll(this)
+        // Log the FCM token on every launch so push can be tested from the Firebase console.
+        // (onNewToken only fires on first create/refresh.) Filter logcat by tag "FcmToken".
+        if (BuildConfig.DEBUG) {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) android.util.Log.i("FcmToken", "FCM token: ${task.result}")
+                    else android.util.Log.w("FcmToken", "Fetching FCM token failed", task.exception)
+                }
+        }
     }
 
     companion object {

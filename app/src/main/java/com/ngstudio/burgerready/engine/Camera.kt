@@ -19,6 +19,7 @@ class Camera {
     var targetX = 0f; var targetZ = 0f
     var targetY = 0.4f
     private var goalX = 0f; private var goalZ = 0f
+    private var goalVx = 0f; private var goalVz = 0f
     private var lookAheadX = 0f; private var lookAheadZ = 0f
 
     var eyeX = 0f; var eyeY = 0f; var eyeZ = 0f
@@ -49,7 +50,7 @@ class Camera {
     fun setBounds(x0: Float, x1: Float, z0: Float, z1: Float) { minX = x0; maxX = x1; minZ = z0; maxZ = z1 }
 
     /** Drops pans, shakes and punches (a new restaurant starts; the Godot back end keeps one camera for all). */
-    fun resetMotion() { focusTime = 0f; focusHold = 0f; slowT = 0f; shake = 0f; zoomPunch = 0f; lookAheadX = 0f; lookAheadZ = 0f }
+    fun resetMotion() { focusTime = 0f; focusHold = 0f; slowT = 0f; shake = 0f; zoomPunch = 0f; lookAheadX = 0f; lookAheadZ = 0f; goalVx = 0f; goalVz = 0f }
 
     fun snapTo(x: Float, z: Float) {
         val cx = x.coerceIn(minX, maxX).coerceIn(x - 1.9f, x + 1.9f); val cz = z.coerceIn(minZ, maxZ).coerceIn(z - 2.9f, z + 5.6f)
@@ -59,8 +60,8 @@ class Camera {
 
     fun follow(x: Float, z: Float, vx: Float, vz: Float) {
         goalX = x; goalZ = z
-        lookAheadX += (vx * 0.35f - lookAheadX) * 0.05f
-        lookAheadZ += (vz * 0.35f - lookAheadZ) * 0.05f
+        // The look-ahead itself is integrated frame-rate-independently in update(dt); just record the latest velocity.
+        goalVx = vx; goalVz = vz
     }
 
     /** Seconds of slow, cinematic smoothing left: long pans along the street glide instead of jumping. */
@@ -82,6 +83,12 @@ class Camera {
     fun punch(amount: Float) { zoomPunch = maxOf(zoomPunch, amount) }
 
     fun update(dt: Float) {
+        // Lead the camera slightly in the direction of travel, recentring to neutral when the player stops. Smoothed
+        // frame-rate-independently: the exp rate (3.08 ≈ -ln(0.95)·60) reproduces the old 0.05-per-frame feel at 60 fps
+        // but now behaves identically at 90/120 Hz and under frame drops, so the camera no longer sways or lags by device.
+        val la = 1f - exp(-dt * 3.08f)
+        lookAheadX += (goalVx * 0.35f - lookAheadX) * la
+        lookAheadZ += (goalVz * 0.35f - lookAheadZ) * la
         // Stay inside the restaurant bounds, but never so far that the followed character leaves the safe part of the
         // screen (sidewalk staff pads can sit beyond the building's sides; the bottom HUD covers the last ~12 %).
         var gx = (goalX + lookAheadX).coerceIn(minX, maxX).coerceIn(goalX - 1.9f, goalX + 1.9f)

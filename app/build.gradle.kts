@@ -100,4 +100,6 @@ dependencies {
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-messaging")
+    // Google Play In-App Updates (flexible flow).
+    implementation("com.google.android.play:app-update:2.1.0")
 }
